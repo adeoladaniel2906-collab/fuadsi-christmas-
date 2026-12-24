@@ -1,20 +1,38 @@
 [
   {
-    "name": "Create a personal tree and retain it",
+    "name": "Create a personal tree with a custom design",
     "sanity": true,
     "viewport": "desktop",
     "covers": [
       "authenticated tree creation",
-      "one-tree-per-user rule",
-      "persistent tree listing"
+      "tree colour customization",
+      "ornament and light customization",
+      "persistent tree design"
     ],
-    "description": "A signed-in student creates a named tree and sees it in the campus garden after returning to the page.",
+    "description": "A student creates a tree with selected colours and snow settings; the design persists after reload.",
     "steps": [
       "Sign in as a student",
       "Create a tree named Winter Corner",
-      "Open My tree and refresh the page"
+      "Choose a purple tree, blue lights and disable snow",
+      "Save the tree and refresh the page"
     ],
-    "expected": "The student's Winter Corner tree appears in My tree and the campus garden with the same owner."
+    "expected": "Winter Corner appears in My tree and the campus garden with the selected design still applied."
+  },
+  {
+    "name": "Update a tree design securely",
+    "viewport": "desktop",
+    "covers": [
+      "owner-only tree personalization",
+      "tree update persistence",
+      "cross-user write denial"
+    ],
+    "description": "A tree owner can update their design while another student cannot change it.",
+    "steps": [
+      "Sign in as Actor A and create a tree",
+      "Sign in as Actor B and attempt to update Actor A's tree",
+      "Sign back in as Actor A and update the tree colours"
+    ],
+    "expected": "Actor B receives a forbidden response and Actor A can save and reload their own design."
   },
   {
     "name": "Send a gift to another student's tree",
