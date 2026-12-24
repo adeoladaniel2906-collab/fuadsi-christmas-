@@ -18,6 +18,20 @@ import {
 } from 'lucide-react';
 import * as THREE from 'three';
 
+type TreeCustomization = {
+  treeColor: string;
+  lightColor: string;
+  ornamentColor: string;
+  topperColor: string;
+  snowEnabled: boolean;
+};
+const DEFAULT_CUSTOMIZATION: TreeCustomization = {
+  treeColor: '#237b59',
+  lightColor: '#f2c94c',
+  ornamentColor: '#c98543',
+  topperColor: '#e6bd55',
+  snowEnabled: true,
+};
 type TreeRecord = {
   id: string;
   ownerId: string;
@@ -26,6 +40,7 @@ type TreeRecord = {
   title: string;
   createdAt: string;
   giftCount: number;
+  customization: TreeCustomization;
 };
 type GiftRecord = {
   id: string;
@@ -36,15 +51,13 @@ type GiftRecord = {
   openAt: string;
 };
 type User = { userId: string; name?: string; email?: string };
-const colors = ['#e85d5d', '#f2c94c', '#5e9fe8', '#f28bb8', '#f5f0d8'];
-
-function TreeModel() {
+function TreeModel({ customization }: { customization: TreeCustomization }) {
   const lights = useMemo(
     () =>
       Array.from({ length: 70 }, (_, i) => ({
         y: 0.65 + i * 0.052,
         angle: i * 2.399,
-        color: colors[i % colors.length],
+        color: customization.lightColor,
       })),
     []
   );
@@ -89,7 +102,7 @@ function TreeModel() {
             args={[1.48 - n * 0.205, 0.25 + n * 0.25, 0.85, 48, 1]}
           />
           <meshStandardMaterial
-            color={n % 2 ? '#1f805c' : '#237b59'}
+            color={customization.treeColor}
             roughness={0.5}
             metalness={0.06}
           />
@@ -130,7 +143,7 @@ function TreeModel() {
             ]}
           >
             <boxGeometry args={[0.14, 0.2, 0.09]} />
-            <meshStandardMaterial color="#c98543" roughness={0.8} />
+            <meshStandardMaterial color={customization.ornamentColor} roughness={0.8} />
           </mesh>
         </Float>
       ))}
@@ -138,7 +151,7 @@ function TreeModel() {
         <mesh position={[0, 3.65, 0]}>
           <dodecahedronGeometry args={[0.28, 0]} />
           <meshStandardMaterial
-            color="#e6bd55"
+            color={customization.topperColor}
             metalness={0.65}
             roughness={0.25}
             emissive="#a56d18"
@@ -146,14 +159,14 @@ function TreeModel() {
           />
         </mesh>
       </Float>
-      <Sparkles
+      {customization.snowEnabled && <Sparkles
         count={65}
         scale={[4.5, 5, 4.5]}
         size={2.2}
         speed={0.35}
         color="#fff7dc"
-      />
-      {snowPositions.map((p, i) => (
+      />}
+      {customization.snowEnabled && snowPositions.map((p, i) => (
         <mesh key={i} position={p}>
           <sphereGeometry args={[0.018 + (i % 3) * 0.009, 6, 6]} />
           <meshBasicMaterial color="white" transparent opacity={0.75} />
@@ -163,7 +176,7 @@ function TreeModel() {
   );
 }
 
-function TreeScene() {
+function TreeScene({ customization = DEFAULT_CUSTOMIZATION }: { customization?: TreeCustomization }) {
   return (
     <div className="scene">
       <Canvas
@@ -175,7 +188,7 @@ function TreeScene() {
         <directionalLight position={[4, 7, 5]} intensity={2.2} />
         <pointLight position={[-4, 2, 3]} color="#ffdca1" intensity={1.5} />
         <Suspense fallback={null}>
-          <TreeModel />
+          <TreeModel customization={customization} />
         </Suspense>
         <OrbitControls
           enablePan={false}
@@ -202,6 +215,8 @@ function App() {
   const [gifts, setGifts] = useState<GiftRecord[]>([]);
   const [activeTree, setActiveTree] = useState<TreeRecord | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [showCustomize, setShowCustomize] = useState(false);
+  const [draftCustomization, setDraftCustomization] = useState<TreeCustomization>(DEFAULT_CUSTOMIZATION);
   const [showGift, setShowGift] = useState(false);
   const [title, setTitle] = useState('');
   const [giftMessage, setGiftMessage] = useState('');
@@ -282,7 +297,7 @@ function App() {
     if (!title.trim()) return;
     setBusy(true);
     try {
-      const r = await api.post('/api/trees', { title: title.trim() });
+      const r = await api.post('/api/trees', { title: title.trim(), customization: draftCustomization });
       setMyTree(r.data.tree);
       setShowCreate(false);
       setTitle('');
@@ -291,6 +306,26 @@ function App() {
       setNotice('Your tree is ready. Let the gifts begin.');
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'Could not create your tree.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const updateTree = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!myTree || !title.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api.put('/api/trees/' + myTree.id, {
+        title: title.trim(),
+        customization: draftCustomization,
+      });
+      setMyTree(r.data.tree);
+      setShowCustomize(false);
+      setTitle('');
+      await load();
+      setNotice('Your tree has a fresh new look.');
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Could not save your tree design.');
     } finally {
       setBusy(false);
     }
@@ -433,7 +468,7 @@ function App() {
           <div className="art-label">
             <SparkleIcon size={14} /> THE SEASON OF GIVING
           </div>
-          <TreeScene />
+          <TreeScene customization={myTree?.customization || DEFAULT_CUSTOMIZATION} />
           <div className="art-caption">
             <span>✦</span> A gift can mean everything.
           </div>
@@ -500,9 +535,18 @@ function App() {
               <span className="eyebrow">YOUR TREE IS GROWING</span>
               <h3>{myTree.title}</h3>
               <p>{myTree.giftCount} gifts waiting to make you smile.</p>
-              <button className="text-link" onClick={() => openTree(myTree)}>
-                Open your tree <ArrowUpRight size={15} />
-              </button>
+              <div className="my-tree-actions">
+                <button className="text-link" onClick={() => openTree(myTree)}>
+                  Open your tree <ArrowUpRight size={15} />
+                </button>
+                <button className="text-link" onClick={() => {
+                  setTitle(myTree.title);
+                  setDraftCustomization(myTree.customization || DEFAULT_CUSTOMIZATION);
+                  setShowCustomize(true);
+                }}>
+                  Personalize <SparkleIcon size={14} />
+                </button>
+              </div>
             </div>
             <div className="tree-date">Created {fmt(myTree.createdAt)}</div>
           </div>
@@ -559,11 +603,12 @@ function App() {
         </span>
         <span>© 2026 FUADSI community</span>
       </footer>
-      {(showCreate || showGift || activeTree) && (
+      {(showCreate || showCustomize || showGift || activeTree) && (
         <div
           className="modal-backdrop"
           onClick={() => {
             setShowCreate(false);
+            setShowCustomize(false);
             setShowGift(false);
             setActiveTree(null);
           }}
@@ -579,16 +624,13 @@ function App() {
             >
               <X size={18} />
             </button>
-            {showCreate ? (
+            {showCreate || showCustomize ? (
               <>
                 <div className="modal-icon">🎄</div>
-                <span className="eyebrow">PLANT SOMETHING NICE</span>
-                <h2>Create your tree</h2>
-                <p>
-                  Give your little corner a name. Your friends will find it
-                  here.
-                </p>
-                <form onSubmit={createTree}>
+                <span className="eyebrow">MAKE IT YOURS</span>
+                <h2>{showCustomize ? 'Personalize your tree' : 'Create your tree'}</h2>
+                <p>Choose the colours and details that make your tree feel like yours. You can change them later.</p>
+                <form onSubmit={showCustomize ? updateTree : createTree}>
                   <label>Tree name</label>
                   <input
                     autoFocus
@@ -597,12 +639,43 @@ function App() {
                     value={title}
                     onChange={e => setTitle(e.target.value)}
                   />
-                  <button
-                    className="primary full"
-                    disabled={busy || !title.trim()}
-                  >
-                    {busy ? 'Creating…' : 'Create my tree'}{' '}
-                    <ArrowUpRight size={16} />
+                  <label>Tree colour</label>
+                  <select value={draftCustomization.treeColor} onChange={e => setDraftCustomization({ ...draftCustomization, treeColor: e.target.value })}>
+                    <option value="#237b59">Evergreen</option>
+                    <option value="#315b49">Forest green</option>
+                    <option value="#285f73">Winter teal</option>
+                    <option value="#76518f">Royal purple</option>
+                    <option value="#9b5c3d">Warm cedar</option>
+                  </select>
+                  <label>Light colour</label>
+                  <select value={draftCustomization.lightColor} onChange={e => setDraftCustomization({ ...draftCustomization, lightColor: e.target.value })}>
+                    <option value="#f2c94c">Golden</option>
+                    <option value="#f5f0d8">Warm white</option>
+                    <option value="#e85d5d">Ruby red</option>
+                    <option value="#5e9fe8">Ice blue</option>
+                    <option value="#f28bb8">Soft pink</option>
+                  </select>
+                  <label>Ornament colour</label>
+                  <select value={draftCustomization.ornamentColor} onChange={e => setDraftCustomization({ ...draftCustomization, ornamentColor: e.target.value })}>
+                    <option value="#c98543">Gingerbread</option>
+                    <option value="#e85d5d">Crimson</option>
+                    <option value="#5e9fe8">Blue</option>
+                    <option value="#f2c94c">Gold</option>
+                    <option value="#f28bb8">Pink</option>
+                  </select>
+                  <label>Tree topper</label>
+                  <select value={draftCustomization.topperColor} onChange={e => setDraftCustomization({ ...draftCustomization, topperColor: e.target.value })}>
+                    <option value="#e6bd55">Gold</option>
+                    <option value="#f5f0d8">Pearl</option>
+                    <option value="#e85d5d">Ruby</option>
+                    <option value="#5e9fe8">Ice blue</option>
+                  </select>
+                  <label className="toggle-label">
+                    <input type="checkbox" checked={draftCustomization.snowEnabled} onChange={e => setDraftCustomization({ ...draftCustomization, snowEnabled: e.target.checked })} /> Add falling snow
+                  </label>
+                  <div className="custom-preview"><TreeScene customization={draftCustomization} /></div>
+                  <button className="primary full" disabled={busy || !title.trim()}>
+                    {busy ? 'Saving…' : showCustomize ? 'Save my design' : 'Create my tree'} <ArrowUpRight size={16} />
                   </button>
                 </form>
               </>
@@ -650,6 +723,7 @@ function App() {
                 <p>
                   By {activeTree.ownerName} · {activeTree.giftCount} gifts
                 </p>
+                <div className="tree-preview"><TreeScene customization={activeTree.customization || DEFAULT_CUSTOMIZATION} /></div>
                 <div className="gift-list">
                   {gifts.length ? (
                     gifts.map(g => (
