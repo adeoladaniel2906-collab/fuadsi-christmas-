@@ -1,0 +1,707 @@
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Float, OrbitControls, Sparkles } from '@react-three/drei';
+import { auth, api } from '@appdeploy/client';
+import {
+  Gift,
+  Snowflake,
+  TreePine,
+  Plus,
+  ArrowUpRight,
+  LogOut,
+  Heart,
+  Clock3,
+  Share2,
+  X,
+  Copy,
+  Check,
+  Sparkles as SparkleIcon,
+} from 'lucide-react';
+import * as THREE from 'three';
+
+type TreeRecord = {
+  id: string;
+  ownerId: string;
+  ownerName: string;
+  slug: string;
+  title: string;
+  createdAt: string;
+  giftCount: number;
+};
+type GiftRecord = {
+  id: string;
+  senderName: string;
+  message?: string;
+  opened: boolean;
+  createdAt: string;
+  openAt: string;
+};
+type User = { userId: string; name?: string; email?: string };
+const colors = ['#e85d5d', '#f2c94c', '#5e9fe8', '#f28bb8', '#f5f0d8'];
+
+function TreeModel() {
+  const lights = useMemo(
+    () =>
+      Array.from({ length: 70 }, (_, i) => ({
+        y: 0.65 + i * 0.052,
+        angle: i * 2.399,
+        color: colors[i % colors.length],
+      })),
+    []
+  );
+  const snow = useMemo(
+    () =>
+      new Float32Array(
+        Array.from({ length: 420 }, () => (Math.random() - 0.5) * 8)
+      ),
+    []
+  );
+  const snowPositions = useMemo(
+    () =>
+      Array.from(
+        { length: 140 },
+        () =>
+          [
+            (Math.random() - 0.5) * 7,
+            Math.random() * 6,
+            (Math.random() - 0.5) * 5,
+          ] as [number, number, number]
+      ),
+    []
+  );
+  useFrame((state, delta) => {
+    state.camera.position.x = THREE.MathUtils.damp(
+      state.camera.position.x,
+      Math.sin(state.clock.elapsedTime * 0.13) * 0.13,
+      2,
+      delta
+    );
+  });
+  return (
+    <group position={[0, -1.1, 0]}>
+      <mesh position={[0, -0.05, 0]}>
+        <cylinderGeometry args={[2.9, 3.15, 0.28, 64]} />
+        <meshStandardMaterial color="#426f3c" roughness={0.92} />
+      </mesh>
+      <mesh position={[0, -0.2, 0]}>
+        <cylinderGeometry args={[3.13, 3.13, 0.18, 64]} />
+        <meshStandardMaterial color="#553b28" />
+      </mesh>
+      <mesh position={[0, 0.15, 0]}>
+        <cylinderGeometry args={[0.17, 0.22, 1.05, 16]} />
+        <meshStandardMaterial color="#79502f" />
+      </mesh>
+      {[0, 1, 2, 3, 4, 5].map(n => (
+        <mesh key={n} position={[0, 0.45 + n * 0.48, 0]}>
+          <cylinderGeometry
+            args={[1.48 - n * 0.205, 0.25 + n * 0.25, 0.85, 48, 1]}
+          />
+          <meshStandardMaterial
+            color={n % 2 ? '#1f805c' : '#237b59'}
+            roughness={0.5}
+            metalness={0.06}
+          />
+        </mesh>
+      ))}
+      {lights.map((l, i) => {
+        const radius = Math.max(0.22, 1.47 - (l.y - 0.45) * 0.43);
+        return (
+          <mesh
+            key={i}
+            position={[
+              Math.cos(l.angle) * radius,
+              l.y,
+              Math.sin(l.angle) * radius,
+            ]}
+          >
+            <sphereGeometry args={[0.055, 12, 12]} />
+            <meshStandardMaterial
+              color={l.color}
+              emissive={l.color}
+              emissiveIntensity={1.8}
+            />
+          </mesh>
+        );
+      })}
+      {Array.from({ length: 9 }, (_, i) => (
+        <Float
+          key={i}
+          speed={1.5 + i * 0.12}
+          rotationIntensity={0.15}
+          floatIntensity={0.18}
+        >
+          <mesh
+            position={[
+              Math.cos(i * 2.4) * (0.5 + (i % 3) * 0.23),
+              0.72 + (i % 5) * 0.48,
+              Math.sin(i * 2.4) * (0.5 + (i % 3) * 0.23),
+            ]}
+          >
+            <boxGeometry args={[0.14, 0.2, 0.09]} />
+            <meshStandardMaterial color="#c98543" roughness={0.8} />
+          </mesh>
+        </Float>
+      ))}
+      <Float speed={1.3} floatIntensity={0.25}>
+        <mesh position={[0, 3.65, 0]}>
+          <dodecahedronGeometry args={[0.28, 0]} />
+          <meshStandardMaterial
+            color="#e6bd55"
+            metalness={0.65}
+            roughness={0.25}
+            emissive="#a56d18"
+            emissiveIntensity={0.3}
+          />
+        </mesh>
+      </Float>
+      <Sparkles
+        count={65}
+        scale={[4.5, 5, 4.5]}
+        size={2.2}
+        speed={0.35}
+        color="#fff7dc"
+      />
+      {snowPositions.map((p, i) => (
+        <mesh key={i} position={p}>
+          <sphereGeometry args={[0.018 + (i % 3) * 0.009, 6, 6]} />
+          <meshBasicMaterial color="white" transparent opacity={0.75} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function TreeScene() {
+  return (
+    <div className="scene">
+      <Canvas
+        camera={{ position: [0, 2.1, 8.5], fov: 38 }}
+        dpr={[1, 1.5]}
+        gl={{ antialias: true, alpha: true }}
+      >
+        <ambientLight intensity={1.5} />
+        <directionalLight position={[4, 7, 5]} intensity={2.2} />
+        <pointLight position={[-4, 2, 3]} color="#ffdca1" intensity={1.5} />
+        <Suspense fallback={null}>
+          <TreeModel />
+        </Suspense>
+        <OrbitControls
+          enablePan={false}
+          minDistance={6.5}
+          maxDistance={11}
+          minPolarAngle={0.85}
+          maxPolarAngle={1.75}
+          autoRotate
+          autoRotateSpeed={0.35}
+        />
+      </Canvas>
+      <div className="scene-hint">
+        <span>✦</span> Drag to explore
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [trees, setTrees] = useState<TreeRecord[]>([]);
+  const [myTree, setMyTree] = useState<TreeRecord | null>(null);
+  const [gifts, setGifts] = useState<GiftRecord[]>([]);
+  const [activeTree, setActiveTree] = useState<TreeRecord | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [showGift, setShowGift] = useState(false);
+  const [title, setTitle] = useState('');
+  const [giftMessage, setGiftMessage] = useState('');
+  const [senderName, setSenderName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [tab, setTab] = useState<'discover' | 'mytree'>('discover');
+  const [countdown, setCountdown] = useState('24:00:00');
+  useEffect(() => {
+    let mounted = true;
+    auth
+      .getUser()
+      .then(u => {
+        if (mounted) {
+          setUser(u);
+          setAuthReady(true);
+        }
+      })
+      .catch(() => {
+        if (mounted) setAuthReady(true);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const load = async () => {
+    try {
+      const r = await api.get('/api/trees');
+      const list = (r.data?.trees || []) as TreeRecord[];
+      setTrees(list);
+      if (user) {
+        const mine = list.find(t => t.ownerId === user.userId) || null;
+        setMyTree(mine);
+      }
+    } catch {
+      setNotice('Could not load the campus trees. Please refresh.');
+    }
+  };
+  useEffect(() => {
+    if (authReady) load();
+  }, [authReady, user?.userId]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const end = Date.now() + 86400000;
+      const d = new Date(end);
+      setCountdown(
+        [d.getHours(), d.getMinutes(), d.getSeconds()]
+          .map(n => String(n).padStart(2, '0'))
+          .join(':')
+      );
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
+  const signIn = async () => {
+    try {
+      await auth.signInWithRedirect();
+    } catch (e) {
+      setNotice(
+        e instanceof Error ? e.message : 'Sign-in could not start. Try again.'
+      );
+    }
+  };
+  const createTree = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api.post('/api/trees', { title: title.trim() });
+      setMyTree(r.data.tree);
+      setShowCreate(false);
+      setTitle('');
+      setTab('mytree');
+      await load();
+      setNotice('Your tree is ready. Let the gifts begin.');
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Could not create your tree.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openTree = async (tree: TreeRecord) => {
+    setActiveTree(tree);
+    setShowGift(false);
+    try {
+      const r = await api.get('/api/trees/' + tree.id + '/gifts');
+      setGifts(r.data.gifts || []);
+    } catch {
+      setGifts([]);
+    }
+  };
+  const sendGift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTree || !giftMessage.trim()) return;
+    setBusy(true);
+    try {
+      await api.post('/api/trees/' + activeTree.id + '/gifts', {
+        message: giftMessage.trim(),
+        senderName: senderName.trim() || user?.name || 'A FUADSI friend',
+      });
+      setGiftMessage('');
+      setShowGift(false);
+      setNotice('Gift delivered. You just made somebody smile.');
+      await openTree(activeTree);
+      await load();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'Gift could not be sent.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const share = async (tree: TreeRecord) => {
+    const url =
+      location.origin +
+      location.pathname +
+      '?tree=' +
+      encodeURIComponent(tree.slug);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setNotice(url);
+    }
+  };
+  const fmt = (date: string) =>
+    new Date(date).toLocaleDateString('en', { month: 'short', day: 'numeric' });
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#">
+          <span className="brand-mark">✳</span> FUADSI <b>WINTER</b>
+        </a>
+        <nav>
+          <button
+            className={tab === 'discover' ? 'nav-active' : ''}
+            onClick={() => setTab('discover')}
+          >
+            Discover
+          </button>
+          <button
+            className={tab === 'mytree' ? 'nav-active' : ''}
+            onClick={() => setTab('mytree')}
+          >
+            My tree
+          </button>
+        </nav>
+        <div className="account">
+          {user ? (
+            <>
+              <span className="avatar">
+                {(user.name || user.email || 'F').slice(0, 1).toUpperCase()}
+              </span>
+              <button
+                className="icon-button"
+                title="Sign out"
+                onClick={() =>
+                  auth.signOut().then(() => {
+                    setUser(null);
+                    setMyTree(null);
+                  })
+                }
+              >
+                <LogOut size={17} />
+              </button>
+            </>
+          ) : (
+            <button className="sign-in" onClick={signIn}>
+              Sign in <ArrowUpRight size={15} />
+            </button>
+          )}
+        </div>
+      </header>
+      <section className="hero">
+        <div className="hero-copy">
+          <div className="eyebrow">
+            <span /> A LITTLE CAMPUS MAGIC
+          </div>
+          <h1>
+            Make room for
+            <br />
+            <em>a little wonder.</em>
+          </h1>
+          <p>
+            A shared Christmas corner for FUADSI. Create your tree, leave a
+            thoughtful gift, and make someone's day a little brighter.
+          </p>
+          <div className="hero-actions">
+            <button
+              className="primary"
+              onClick={() =>
+                user
+                  ? myTree
+                    ? setTab('mytree')
+                    : setShowCreate(true)
+                  : signIn()
+              }
+            >
+              <TreePine size={18} />{' '}
+              {myTree ? 'Visit your tree' : 'Create your tree'}
+            </button>
+            <button
+              className="secondary"
+              onClick={() =>
+                document
+                  .getElementById('discover')
+                  ?.scrollIntoView({ behavior: 'smooth' })
+              }
+            >
+              Explore trees <ArrowUpRight size={16} />
+            </button>
+          </div>
+          <div className="hero-proof">
+            <span className="proof-dots">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <span>{trees.length} trees growing across FUADSI</span>
+          </div>
+        </div>
+        <div className="hero-art">
+          <div className="art-glow" />
+          <div className="art-label">
+            <SparkleIcon size={14} /> THE SEASON OF GIVING
+          </div>
+          <TreeScene />
+          <div className="art-caption">
+            <span>✦</span> A gift can mean everything.
+          </div>
+        </div>
+      </section>
+      <section className="ticker">
+        <div>
+          <Snowflake size={15} /> KINDNESS LOOKS GOOD ON EVERYONE <span>✳</span>{' '}
+          ONE CAMPUS, MANY LITTLE SURPRISES <span>✳</span> MADE FOR FUADSI{' '}
+          <span>✳</span> KINDNESS LOOKS GOOD ON EVERYONE <span>✳</span>
+        </div>
+      </section>
+      <section className="discover-section" id="discover">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">THE CAMPUS GARDEN</div>
+            <h2>
+              {tab === 'mytree'
+                ? 'Your little corner'
+                : 'Find a tree. Leave some joy.'}
+            </h2>
+            <p>
+              {tab === 'mytree'
+                ? 'Your tree, your gifts, your little bit of Christmas.'
+                : 'Every tree has room for one more thoughtful surprise.'}
+            </p>
+          </div>
+          <div className="section-actions">
+            {myTree && (
+              <button
+                className="secondary compact"
+                onClick={() => share(myTree)}
+              >
+                {copied ? <Check size={15} /> : <Share2 size={15} />}{' '}
+                {copied ? 'Copied' : 'Share tree'}
+              </button>
+            )}
+            <button
+              className="primary compact"
+              onClick={() =>
+                user
+                  ? myTree
+                    ? setTab('mytree')
+                    : setShowCreate(true)
+                  : signIn()
+              }
+            >
+              <Plus size={16} /> New tree
+            </button>
+          </div>
+        </div>
+        {notice && (
+          <div className="notice" role="status">
+            {notice}
+            <button onClick={() => setNotice('')}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        {tab === 'mytree' && myTree ? (
+          <div className="my-tree-card">
+            <div className="mini-tree">🎄</div>
+            <div className="my-tree-info">
+              <span className="eyebrow">YOUR TREE IS GROWING</span>
+              <h3>{myTree.title}</h3>
+              <p>{myTree.giftCount} gifts waiting to make you smile.</p>
+              <button className="text-link" onClick={() => openTree(myTree)}>
+                Open your tree <ArrowUpRight size={15} />
+              </button>
+            </div>
+            <div className="tree-date">Created {fmt(myTree.createdAt)}</div>
+          </div>
+        ) : null}
+        <div className="tree-grid">
+          {(tab === 'mytree'
+            ? trees.filter(t => t.ownerId === user?.userId)
+            : trees
+          ).map((tree, i) => (
+            <article
+              className="tree-card"
+              key={tree.id}
+              onClick={() => openTree(tree)}
+            >
+              <div className={'card-art card-' + (i % 4)}>
+                <div className="card-snow">✳　·　✧　·　✳</div>
+                <div className="card-tree">🎄</div>
+                <div className="card-gift">🎁</div>
+                <span className="gift-count">
+                  <Gift size={13} /> {tree.giftCount}
+                </span>
+              </div>
+              <div className="card-body">
+                <div>
+                  <h3>{tree.title}</h3>
+                  <p>By {tree.ownerName}</p>
+                </div>
+                <ArrowUpRight size={17} />
+              </div>
+            </article>
+          ))}
+          {trees.length === 0 && (
+            <div className="empty-state">
+              <div>✧</div>
+              <h3>The first tree is waiting.</h3>
+              <p>Start the campus garden by creating yours.</p>
+              <button
+                className="primary compact"
+                onClick={() => (user ? setShowCreate(true) : signIn())}
+              >
+                <Plus size={15} /> Plant the first tree
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+      <footer>
+        <a className="brand" href="#">
+          <span className="brand-mark">✳</span> FUADSI <b>WINTER</b>
+        </a>
+        <span>
+          Made with a little extra kindness.{' '}
+          <Heart size={13} fill="currentColor" />
+        </span>
+        <span>© 2026 FUADSI community</span>
+      </footer>
+      {(showCreate || showGift || activeTree) && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setShowCreate(false);
+            setShowGift(false);
+            setActiveTree(null);
+          }}
+        >
+          <section className="modal" onClick={e => e.stopPropagation()}>
+            <button
+              className="modal-close"
+              onClick={() => {
+                setShowCreate(false);
+                setShowGift(false);
+                setActiveTree(null);
+              }}
+            >
+              <X size={18} />
+            </button>
+            {showCreate ? (
+              <>
+                <div className="modal-icon">🎄</div>
+                <span className="eyebrow">PLANT SOMETHING NICE</span>
+                <h2>Create your tree</h2>
+                <p>
+                  Give your little corner a name. Your friends will find it
+                  here.
+                </p>
+                <form onSubmit={createTree}>
+                  <label>Tree name</label>
+                  <input
+                    autoFocus
+                    maxLength={48}
+                    placeholder="e.g. Daniel's little corner"
+                    value={title}
+                    onChange={e => setTitle(e.target.value)}
+                  />
+                  <button
+                    className="primary full"
+                    disabled={busy || !title.trim()}
+                  >
+                    {busy ? 'Creating…' : 'Create my tree'}{' '}
+                    <ArrowUpRight size={16} />
+                  </button>
+                </form>
+              </>
+            ) : showGift && activeTree ? (
+              <>
+                <div className="modal-icon">🎁</div>
+                <span className="eyebrow">A LITTLE SURPRISE</span>
+                <h2>Leave a gift</h2>
+                <p>
+                  For <b>{activeTree.ownerName}</b>. A kind message is the best
+                  wrapping.
+                </p>
+                <form onSubmit={sendGift}>
+                  <label>
+                    Your name <small>(optional)</small>
+                  </label>
+                  <input
+                    maxLength={40}
+                    placeholder={user?.name || 'A FUADSI friend'}
+                    value={senderName}
+                    onChange={e => setSenderName(e.target.value)}
+                  />
+                  <label>Your message</label>
+                  <textarea
+                    required
+                    maxLength={400}
+                    rows={4}
+                    placeholder="A little something to make your day…"
+                    value={giftMessage}
+                    onChange={e => setGiftMessage(e.target.value)}
+                  />
+                  <button
+                    className="primary full"
+                    disabled={busy || !giftMessage.trim()}
+                  >
+                    {busy ? 'Sending…' : 'Send this gift'} <Gift size={16} />
+                  </button>
+                </form>
+              </>
+            ) : activeTree ? (
+              <>
+                <div className="modal-icon">🎄</div>
+                <span className="eyebrow">A TREE IN THE GARDEN</span>
+                <h2>{activeTree.title}</h2>
+                <p>
+                  By {activeTree.ownerName} · {activeTree.giftCount} gifts
+                </p>
+                <div className="gift-list">
+                  {gifts.length ? (
+                    gifts.map(g => (
+                      <div className="gift-row" key={g.id}>
+                        <span>🎁</span>
+                        <div>
+                          <b>{g.opened ? g.senderName : 'A little mystery'}</b>
+                          <p>
+                            {g.opened
+                              ? g.message
+                              : 'A gift is waiting to be opened.'}
+                          </p>
+                          <small>
+                            {g.opened ? 'Opened' : 'Opens ' + fmt(g.openAt)}
+                          </small>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="no-gifts">
+                      No gifts yet. You could be the first.
+                    </p>
+                  )}
+                </div>
+                <button
+                  className="primary full"
+                  onClick={() => {
+                    if (!user) {
+                      signIn();
+                      return;
+                    }
+                    setShowGift(true);
+                  }}
+                >
+                  <Gift size={16} /> Leave a gift
+                </button>
+                <button
+                  className="secondary full"
+                  onClick={() => share(activeTree)}
+                >
+                  <Copy size={15} /> Copy tree link
+                </button>
+              </>
+            ) : null}
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+export default App;
