@@ -30,7 +30,7 @@ https://fuadsi-winter-2tpoa1.v2.appdeploy.ai/
 The hosted frontend remains at the AppDeploy app URL while authentication is served by Railway. No Supabase project is used by FUADSI Winter.
 
 ## Authentication configuration
-The Railway service is named `winter-auth`. Configure these variables on that service to enable Google sign-in:
+The Railway service is named `winter-auth`. Its deployable function source is tracked at `railway/winter-auth/index.ts`. Configure these variables on that service to enable Google sign-in:
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
 
