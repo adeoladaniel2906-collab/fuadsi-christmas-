@@ -1,4 +1,4 @@
-import { router, json, error, db, requireAuth } from '@appdeploy/sdk';
+import { router, json, error, db, requireAuth, notifications, auth } from '@appdeploy/sdk';
 import { notifySubscribers, realtimeSubscriptionRoutes } from './realtime-subscribers';
 
 type TreeCustomization = {
@@ -16,6 +16,7 @@ type Tree = {
   title: string;
   createdAt: string;
   customization?: TreeCustomization;
+  visibility?: 'public'|'unlisted'|'private'; allowGifts?: boolean; anonymousGifts?: boolean; showGiftWall?: boolean;
 };
 
 type NotificationItem = {
@@ -81,21 +82,38 @@ const slugify = (value: string) =>
 
 export const handler = router({
   ...realtimeSubscriptionRoutes,
+  'POST /api/reports': [
+    requireAuth(),
+    async ctx => {
+      const body = ctx.body as { treeId?: string; reason?: string; details?: string };
+      if (!body?.treeId || !body.reason?.trim()) return error('Choose a reason for the report.', 400);
+      const [tree] = await db.get<Tree>('trees', [body.treeId]);
+      if (!tree) return error('That tree could not be found.', 404);
+      if (tree.ownerId === ctx.user!.userId) return error('You cannot report your own tree.', 400);
+      const createdAt = new Date().toISOString();
+      const [id] = await db.add('reports', [{ treeId: body.treeId, treeTitle: tree.title, reporterId: ctx.user!.userId, reason: body.reason.trim().slice(0, 80), details: (body.details || '').trim().slice(0, 500), createdAt, status: 'pending' }]);
+      if (!id) return error('Your report could not be saved. Try again.', 503);
+      return json({ ok: true, reportId: id, status: 'pending' }, 201);
+    },
+  ],
   'GET /api/_healthcheck': [
     async () => json({ ok: true, service: 'fuadsi-winter' }),
   ],
+  'GET /api/events': [async () => { const p=await db.list<any>('events',{limit:80}); return json({events:p.items.filter(e=>e.startsAt&&Date.parse(e.startsAt)>=Date.now()-86400000).sort((x,y)=>x.startsAt.localeCompare(y.startsAt))});}],
+  'POST /api/events': [requireAuth(),async ctx=>{const v=ctx.body as {title?:string;startsAt?:string;venue?:string;details?:string};if(!v.title?.trim()||!v.startsAt||!v.venue?.trim()||!Number.isFinite(Date.parse(v.startsAt))||Date.parse(v.startsAt)<Date.now())return error('Enter an event name, future date and venue.',400);const [id]=await db.add('events',[{title:v.title.trim().slice(0,70),startsAt:new Date(v.startsAt).toISOString(),venue:v.venue.trim().slice(0,90),details:(v.details||'').trim().slice(0,300),createdBy:ctx.user!.userId,createdAt:new Date().toISOString()}]);if(!id)return error('Could not save event.',503);return json({ok:true,id},201);}],
+  'DELETE /api/events/:id': [requireAuth(),async ctx=>{const [ev]=await db.get<any>('events',[ctx.params.id]);if(!ev)return error('Event not found.',404);if(ev.createdBy!==ctx.user!.userId)return error('Only the creator can remove this event.',403);await db.delete('events',[ctx.params.id]);return json({ok:true});}],
   'GET /api/trees': [
     async () => {
       const page = await db.list<Tree>('trees', { limit: 60 });
       const giftsPage = await db.list<GiftItem>('gifts', { limit: 100 });
-      const trees = page.items.map(item => ({
+      const trees = page.items.filter(item => !item.visibility || item.visibility === 'public').map(item => ({
         id: item.id,
         ownerId: item.ownerId,
         ownerName: item.ownerName,
         slug: item.slug,
         title: item.title,
         createdAt: item.createdAt,
-        customization: normalizeCustomization(item.customization),
+        customization: normalizeCustomization(item.customization), visibility:item.visibility||'public', allowGifts:item.allowGifts!==false, anonymousGifts:item.anonymousGifts===true, showGiftWall:item.showGiftWall!==false,
         giftCount: giftsPage.items.filter(g => g.treeId === item.id).length,
       }));
       return json({
@@ -103,11 +121,13 @@ export const handler = router({
       });
     },
   ],
+  'GET /api/my-tree': [requireAuth(),async ctx=>{const p=await db.list<Tree>('trees',{limit:60});const t=p.items.find(item=>item.ownerId===ctx.user!.userId);return json({tree:t?{...t,visibility:t.visibility||'public',allowGifts:t.allowGifts!==false,anonymousGifts:t.anonymousGifts===true,showGiftWall:t.showGiftWall!==false,customization:normalizeCustomization(t.customization)}:null});}],
+  'GET /api/trees/slug/:slug': [async ctx=>{const p=await db.list<Tree>('trees',{limit:60});const t=p.items.find(item=>item.slug===ctx.params.slug);if(!t||t.visibility==='private')return error('Tree is private or unavailable.',404);return json({tree:{...t,visibility:t.visibility||'public',allowGifts:t.allowGifts!==false,anonymousGifts:t.anonymousGifts===true,showGiftWall:t.showGiftWall!==false,customization:normalizeCustomization(t.customization)}});}],
   'POST /api/trees': [
     requireAuth(),
     async ctx => {
-      const body = ctx.body as { title?: string; customization?: unknown };
-      const title = (body?.title || '').trim().slice(0, 48);
+      const body = ctx.body as { title?: string; customization?: unknown; visibility?:string; allowGifts?:boolean; anonymousGifts?:boolean; showGiftWall?:boolean };
+      const title = (body?.title || '').trim().slice(0, 24);
       if (!title) return error('Give your tree a name first.', 400);
       const existing = await db.list<Tree>('trees', {
         filter: { ownerId: ctx.user!.userId },
@@ -124,7 +144,7 @@ export const handler = router({
         slug,
         title,
         createdAt,
-        customization,
+        customization, visibility:['public','unlisted','private'].includes(body.visibility||'')?body.visibility:'public', allowGifts:body.allowGifts!==false, anonymousGifts:body.anonymousGifts===true, showGiftWall:body.showGiftWall!==false,
       }]);
       if (!id) return error('Your tree could not be saved. Try again.', 503);
       return json({
@@ -136,7 +156,7 @@ export const handler = router({
           title,
           createdAt,
           giftCount: 0,
-          customization,
+          customization, visibility:['public','unlisted','private'].includes(body.visibility||'')?body.visibility:'public', allowGifts:body.allowGifts!==false, anonymousGifts:body.anonymousGifts===true, showGiftWall:body.showGiftWall!==false,
         },
       }, 201);
     },
@@ -148,13 +168,13 @@ export const handler = router({
       if (!tree) return error('That tree could not be found.', 404);
       if (tree.ownerId !== ctx.user!.userId)
         return error('You can only personalize your own tree.', 403);
-      const body = ctx.body as { title?: string; customization?: unknown };
-      const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 48) : tree.title;
+      const body = ctx.body as { title?: string; customization?: unknown; visibility?:string; allowGifts?:boolean; anonymousGifts?:boolean; showGiftWall?:boolean };
+      const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 24) : tree.title;
       if (!title) return error('Give your tree a name first.', 400);
       const customization = normalizeCustomization(body?.customization);
       const updated = await db.update('trees', [{
         id: ctx.params.id,
-        record: { ...tree, title, customization },
+        record: { ...tree, title, customization, visibility:['public','unlisted','private'].includes(body.visibility||'')?body.visibility:(tree.visibility||'public'), allowGifts:body.allowGifts!==false, anonymousGifts:body.anonymousGifts===true, showGiftWall:body.showGiftWall!==false },
       }]);
       if (!updated[0]) return error('Your design could not be saved. Try again.', 503);
       return json({
@@ -208,6 +228,10 @@ export const handler = router({
   ],
   'GET /api/trees/:id/gifts': [
     async ctx => {
+      const [tree] = await db.get<Tree>('trees', [ctx.params.id]);
+      if (!tree) return error('That tree could not be found.', 404);
+      if (tree.visibility === 'private') { const viewer = await auth.getUser(ctx.event); if (!viewer || viewer.userId !== tree.ownerId) return error('That tree is private.', 404); }
+      if (tree.showGiftWall === false) return json({ gifts: [] });
       const page = await db.list<GiftItem>('gifts', { limit: 100 });
       const gifts = page.items
         .filter(g => g.treeId === ctx.params.id)
@@ -233,6 +257,8 @@ export const handler = router({
       if (!message) return error('Write a little message before sending.', 400);
       const [tree] = await db.get<Tree>('trees', [ctx.params.id]);
       if (!tree) return error('That tree could not be found.', 404);
+      if (tree.allowGifts === false) return error('This student is not accepting gifts.', 403);
+      if (tree.visibility === 'private') return error('This tree is private and is not accepting gifts.', 403);
       if (tree.ownerId === ctx.user!.userId)
         return error('You cannot leave a gift for your own tree.', 400);
       const createdAt = new Date().toISOString();
@@ -243,7 +269,7 @@ export const handler = router({
       const [id] = await db.add('gifts', [{
         treeId: ctx.params.id,
         senderId: ctx.user!.userId,
-        senderName: (body?.senderName || ctx.user!.name || 'A FUADSI friend').trim().slice(0, 40),
+        senderName: tree.anonymousGifts === true ? 'Anonymous' : (body?.senderName || ctx.user!.name || 'A FUADSI friend').trim().slice(0, 40),
         message,
         createdAt,
         openAt,
@@ -258,6 +284,7 @@ export const handler = router({
       }]);
       if (notificationId) {
         try {
+          await notifications.send({ userIds: [tree.ownerId], notification: { title: 'A gift is waiting on your tree', body: 'Someone at FUADSI left you a little surprise.', url: '/?tree=' + encodeURIComponent(tree.slug) }, data: { kind: 'gift.received', treeId: ctx.params.id } });
           await notifySubscribers('user', tree.ownerId, {
             type: 'gift.received',
             notificationId,
