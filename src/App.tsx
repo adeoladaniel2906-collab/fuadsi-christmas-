@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, OrbitControls, Sparkles } from '@react-three/drei';
-import { auth, api } from '@appdeploy/client';
+import { auth, api, ws } from '@appdeploy/client';
 import {
   Gift,
+  Bell,
   Snowflake,
   TreePine,
   Plus,
@@ -51,6 +52,13 @@ type GiftRecord = {
   openAt: string;
 };
 type User = { userId: string; name?: string; email?: string };
+type NotificationRecord = {
+  id: string;
+  treeId: string;
+  treeTitle: string;
+  createdAt: string;
+  isRead: boolean;
+};
 function TreeModel({ customization }: { customization: TreeCustomization }) {
   const lights = useMemo(
     () =>
@@ -226,6 +234,9 @@ function App() {
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<'discover' | 'mytree'>('discover');
   const [countdown, setCountdown] = useState('');
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const wsRef = useRef<ReturnType<typeof ws.connect> | null>(null);
   useEffect(() => {
     let mounted = true;
     auth
@@ -267,8 +278,47 @@ function App() {
       setNotice('Could not load the campus trees. Please refresh.');
     }
   };
+  const loadNotifications = async () => {
+    try {
+      const r = await api.get('/api/notifications');
+      setNotifications((r.data?.notifications || []) as NotificationRecord[]);
+    } catch {
+      // Keep the rest of the app usable if the inbox is temporarily unavailable.
+    }
+  };
   useEffect(() => {
     if (authReady) load();
+  }, [authReady, user?.userId]);
+  useEffect(() => {
+    if (!authReady || !user) return;
+    let active = true;
+    const connection = ws.connect();
+    wsRef.current = connection;
+    connection.onMessage(message => {
+      if (
+        message?.type === 'entity.update' &&
+        message.payload?.entity_type === 'user' &&
+        message.payload?.entity_id === user.userId
+      ) {
+        void loadNotifications();
+      }
+    });
+    void loadNotifications();
+    void connection.ready.then(async () => {
+      if (!active || !connection.connectionId) return;
+      await api.post('/api/subscriptions', {
+        entity_type: 'user',
+        entity_id: user.userId,
+        connection_id: connection.connectionId,
+      });
+    }).catch(() => {
+      if (active) setNotice('Live gift alerts are temporarily unavailable.');
+    });
+    return () => {
+      active = false;
+      connection.disconnect();
+      if (wsRef.current === connection) wsRef.current = null;
+    };
   }, [authReady, user?.userId]);
   useEffect(() => {
     const openingAt = new Date('2026-12-25T00:00:00+01:00').getTime();
@@ -328,6 +378,14 @@ function App() {
       setNotice(e instanceof Error ? e.message : 'Could not save your tree design.');
     } finally {
       setBusy(false);
+    }
+  };
+  const markNotificationRead = async (notificationId: string) => {
+    try {
+      await api.put('/api/notifications/' + notificationId + '/read', {});
+      await loadNotifications();
+    } catch {
+      setNotice('Could not update that notification.');
     }
   };
   const openTree = async (tree: TreeRecord) => {
@@ -399,6 +457,32 @@ function App() {
         <div className="account">
           {user ? (
             <>
+              <div className="notification-wrap">
+                <button className="icon-button notification-trigger" title="Notifications" onClick={() => setShowNotifications(!showNotifications)}>
+                  <Bell size={18} />
+                  {notifications.some(item => !item.isRead) && <span className="notification-dot" />}
+                </button>
+                {showNotifications && (
+                  <div className="notification-panel">
+                    <div className="notification-heading">
+                      <strong>Notifications</strong>
+                      <span>{notifications.filter(item => !item.isRead).length} new</span>
+                    </div>
+                    {notifications.length ? notifications.map(item => (
+                      <button key={item.id} className={'notification-item' + (item.isRead ? '' : ' unread')} onClick={async () => {
+                        await markNotificationRead(item.id);
+                        const tree = trees.find(candidate => candidate.id === item.treeId);
+                        if (tree) await openTree(tree);
+                        setShowNotifications(false);
+                      }}>
+                        <strong>{item.treeTitle}</strong>
+                        <span>Someone left a gift on your tree.</span>
+                        <small>{fmt(item.createdAt)}</small>
+                      </button>
+                    )) : <p className="notification-empty">No gifts yet. Your little inbox is quiet.</p>}
+                  </div>
+                )}
+              </div>
               <span className="avatar">
                 {(user.name || user.email || 'F').slice(0, 1).toUpperCase()}
               </span>
@@ -409,6 +493,8 @@ function App() {
                   auth.signOut().then(() => {
                     setUser(null);
                     setMyTree(null);
+                    setNotifications([]);
+                    setShowNotifications(false);
                   })
                 }
               >

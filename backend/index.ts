@@ -1,4 +1,5 @@
 import { router, json, error, db, requireAuth } from '@appdeploy/sdk';
+import { notifySubscribers, realtimeSubscriptionRoutes } from './realtime-subscribers';
 
 type TreeCustomization = {
   treeColor: string;
@@ -15,6 +16,14 @@ type Tree = {
   title: string;
   createdAt: string;
   customization?: TreeCustomization;
+};
+
+type NotificationItem = {
+  userId: string;
+  treeId: string;
+  treeTitle: string;
+  createdAt: string;
+  isRead: boolean;
 };
 
 type GiftItem = {
@@ -71,6 +80,7 @@ const slugify = (value: string) =>
     .slice(0, 36) || 'my-tree';
 
 export const handler = router({
+  ...realtimeSubscriptionRoutes,
   'GET /api/_healthcheck': [
     async () => json({ ok: true, service: 'fuadsi-winter' }),
   ],
@@ -157,6 +167,45 @@ export const handler = router({
       });
     },
   ],
+  'GET /api/notifications': [
+    requireAuth(),
+    async ctx => {
+      const page = await db.list<NotificationItem>('notifications', {
+        filter: { userId: ctx.user!.userId },
+        limit: 50,
+      });
+      return json({
+        notifications: page.items
+          .map(item => ({
+            id: item.id,
+            treeId: item.treeId,
+            treeTitle: item.treeTitle,
+            createdAt: item.createdAt,
+            isRead: item.isRead,
+          }))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      });
+    },
+  ],
+  'PUT /api/notifications/:id/read': [
+    requireAuth(),
+    async ctx => {
+      const [notification] = await db.get<NotificationItem>(
+        'notifications',
+        [ctx.params.id],
+        { consistent: true }
+      );
+      if (!notification) return error('Notification not found.', 404);
+      if (notification.userId !== ctx.user!.userId)
+        return error('You can only update your own notifications.', 403);
+      const updated = await db.update('notifications', [{
+        id: ctx.params.id,
+        record: { ...notification, isRead: true },
+      }]);
+      if (!updated[0]) return error('Could not update notification.', 503);
+      return json({ ok: true });
+    },
+  ],
   'GET /api/trees/:id/gifts': [
     async ctx => {
       const page = await db.list<GiftItem>('gifts', { limit: 100 });
@@ -200,6 +249,24 @@ export const handler = router({
         openAt,
       }]);
       if (!id) return error('Your gift could not be delivered. Try again.', 503);
+      const [notificationId] = await db.add('notifications', [{
+        userId: tree.ownerId,
+        treeId: ctx.params.id,
+        treeTitle: tree.title,
+        createdAt,
+        isRead: false,
+      }]);
+      if (notificationId) {
+        try {
+          await notifySubscribers('user', tree.ownerId, {
+            type: 'gift.received',
+            notificationId,
+            treeId: ctx.params.id,
+          });
+        } catch {
+          // The durable inbox item remains available on the next inbox load.
+        }
+      }
       return json({ giftId: id, opensAt: openAt }, 201);
     },
   ],
