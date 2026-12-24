@@ -1,12 +1,22 @@
 import { router, json, error, db, requireAuth } from '@appdeploy/sdk';
 
+type TreeCustomization = {
+  treeColor: string;
+  lightColor: string;
+  ornamentColor: string;
+  topperColor: string;
+  snowEnabled: boolean;
+};
+
 type Tree = {
   ownerId: string;
   ownerName: string;
   slug: string;
   title: string;
   createdAt: string;
+  customization?: TreeCustomization;
 };
+
 type GiftItem = {
   treeId: string;
   senderId: string;
@@ -15,6 +25,42 @@ type GiftItem = {
   createdAt: string;
   openAt: string;
 };
+
+const DEFAULT_CUSTOMIZATION: TreeCustomization = {
+  treeColor: '#237b59',
+  lightColor: '#f2c94c',
+  ornamentColor: '#c98543',
+  topperColor: '#e6bd55',
+  snowEnabled: true,
+};
+
+const TREE_COLORS = ['#237b59', '#315b49', '#285f73', '#76518f', '#9b5c3d'];
+const LIGHT_COLORS = ['#f2c94c', '#f5f0d8', '#e85d5d', '#5e9fe8', '#f28bb8'];
+const ORNAMENT_COLORS = ['#c98543', '#e85d5d', '#5e9fe8', '#f2c94c', '#f28bb8'];
+const TOPPER_COLORS = ['#e6bd55', '#f5f0d8', '#e85d5d', '#5e9fe8'];
+
+function normalizeCustomization(value: unknown): TreeCustomization {
+  const input = value && typeof value === 'object'
+    ? value as Partial<TreeCustomization>
+    : {};
+  return {
+    treeColor: typeof input.treeColor === 'string' && TREE_COLORS.includes(input.treeColor)
+      ? input.treeColor
+      : DEFAULT_CUSTOMIZATION.treeColor,
+    lightColor: typeof input.lightColor === 'string' && LIGHT_COLORS.includes(input.lightColor)
+      ? input.lightColor
+      : DEFAULT_CUSTOMIZATION.lightColor,
+    ornamentColor: typeof input.ornamentColor === 'string' && ORNAMENT_COLORS.includes(input.ornamentColor)
+      ? input.ornamentColor
+      : DEFAULT_CUSTOMIZATION.ornamentColor,
+    topperColor: typeof input.topperColor === 'string' && TOPPER_COLORS.includes(input.topperColor)
+      ? input.topperColor
+      : DEFAULT_CUSTOMIZATION.topperColor,
+    snowEnabled: typeof input.snowEnabled === 'boolean'
+      ? input.snowEnabled
+      : DEFAULT_CUSTOMIZATION.snowEnabled,
+  };
+}
 
 const slugify = (value: string) =>
   value
@@ -32,17 +78,16 @@ export const handler = router({
     async () => {
       const page = await db.list<Tree>('trees', { limit: 60 });
       const giftsPage = await db.list<GiftItem>('gifts', { limit: 100 });
-      const trees = page.items.map(item => {
-          return {
-            id: item.id,
-            ownerId: item.ownerId,
-            ownerName: item.ownerName,
-            slug: item.slug,
-            title: item.title,
-            createdAt: item.createdAt,
-            giftCount: giftsPage.items.filter(g => g.treeId === item.id).length,
-          };
-      });
+      const trees = page.items.map(item => ({
+        id: item.id,
+        ownerId: item.ownerId,
+        ownerName: item.ownerName,
+        slug: item.slug,
+        title: item.title,
+        createdAt: item.createdAt,
+        customization: normalizeCustomization(item.customization),
+        giftCount: giftsPage.items.filter(g => g.treeId === item.id).length,
+      }));
       return json({
         trees: trees.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       });
@@ -51,7 +96,7 @@ export const handler = router({
   'POST /api/trees': [
     requireAuth(),
     async ctx => {
-      const body = ctx.body as { title?: string };
+      const body = ctx.body as { title?: string; customization?: unknown };
       const title = (body?.title || '').trim().slice(0, 48);
       if (!title) return error('Give your tree a name first.', 400);
       const existing = await db.list<Tree>('trees', {
@@ -61,33 +106,55 @@ export const handler = router({
       if (existing.items.length)
         return error('You already have a tree. Find it in My tree.', 409);
       const createdAt = new Date().toISOString();
-      const [id] = await db.add('trees', [
-        {
+      const customization = normalizeCustomization(body.customization);
+      const slug = slugify(title) + '-' + ctx.user!.userId.slice(0, 6);
+      const [id] = await db.add('trees', [{
+        ownerId: ctx.user!.userId,
+        ownerName: ctx.user!.name || ctx.user!.email?.split('@')[0] || 'FUADSI student',
+        slug,
+        title,
+        createdAt,
+        customization,
+      }]);
+      if (!id) return error('Your tree could not be saved. Try again.', 503);
+      return json({
+        tree: {
+          id,
           ownerId: ctx.user!.userId,
-          ownerName:
-            ctx.user!.name ||
-            ctx.user!.email?.split('@')[0] ||
-            'FUADSI student',
-          slug: slugify(title) + '-' + ctx.user!.userId.slice(0, 6),
+          ownerName: ctx.user!.name || ctx.user!.email?.split('@')[0] || 'FUADSI student',
+          slug,
           title,
           createdAt,
+          giftCount: 0,
+          customization,
         },
-      ]);
-      if (!id) return error('Your tree could not be saved. Try again.', 503);
-      return json(
-        {
-          tree: {
-            id,
-            ownerId: ctx.user!.userId,
-            ownerName: ctx.user!.name || 'FUADSI student',
-            slug: slugify(title) + '-' + ctx.user!.userId.slice(0, 6),
-            title,
-            createdAt,
-            giftCount: 0,
-          },
+      }, 201);
+    },
+  ],
+  'PUT /api/trees/:id': [
+    requireAuth(),
+    async ctx => {
+      const [tree] = await db.get<Tree>('trees', [ctx.params.id], { consistent: true });
+      if (!tree) return error('That tree could not be found.', 404);
+      if (tree.ownerId !== ctx.user!.userId)
+        return error('You can only personalize your own tree.', 403);
+      const body = ctx.body as { title?: string; customization?: unknown };
+      const title = typeof body?.title === 'string' ? body.title.trim().slice(0, 48) : tree.title;
+      if (!title) return error('Give your tree a name first.', 400);
+      const customization = normalizeCustomization(body?.customization);
+      const updated = await db.update('trees', [{
+        id: ctx.params.id,
+        record: { ...tree, title, customization },
+      }]);
+      if (!updated[0]) return error('Your design could not be saved. Try again.', 503);
+      return json({
+        tree: {
+          id: ctx.params.id,
+          ...tree,
+          title,
+          customization,
         },
-        201
-      );
+      });
     },
   ],
   'GET /api/trees/:id/gifts': [
@@ -100,12 +167,8 @@ export const handler = router({
       return json({
         gifts: gifts.map(g => ({
           id: g.id,
-          senderName:
-            g.openAt && now >= Date.parse(g.openAt)
-              ? g.senderName
-              : 'A little mystery',
-          message:
-            g.openAt && now >= Date.parse(g.openAt) ? g.message : undefined,
+          senderName: g.openAt && now >= Date.parse(g.openAt) ? g.senderName : 'A little mystery',
+          message: g.openAt && now >= Date.parse(g.openAt) ? g.message : undefined,
           opened: !g.openAt || now >= Date.parse(g.openAt),
           createdAt: g.createdAt,
           openAt: g.openAt,
@@ -125,22 +188,18 @@ export const handler = router({
         return error('You cannot leave a gift for your own tree.', 400);
       const createdAt = new Date().toISOString();
       const openingTime = new Date('2026-12-25T00:00:00+01:00');
-      if (Date.now() >= openingTime.getTime()) return error('The gift window has closed. Christmas gifts are opening now.', 410);
+      if (Date.now() >= openingTime.getTime())
+        return error('The gift window has closed. Christmas gifts are opening now.', 410);
       const openAt = openingTime.toISOString();
-      const [id] = await db.add('gifts', [
-        {
-          treeId: ctx.params.id,
-          senderId: ctx.user!.userId,
-          senderName: (body?.senderName || ctx.user!.name || 'A FUADSI friend')
-            .trim()
-            .slice(0, 40),
-          message,
-          createdAt,
-          openAt,
-        },
-      ]);
-      if (!id)
-        return error('Your gift could not be delivered. Try again.', 503);
+      const [id] = await db.add('gifts', [{
+        treeId: ctx.params.id,
+        senderId: ctx.user!.userId,
+        senderName: (body?.senderName || ctx.user!.name || 'A FUADSI friend').trim().slice(0, 40),
+        message,
+        createdAt,
+        openAt,
+      }]);
+      if (!id) return error('Your gift could not be delivered. Try again.', 503);
       return json({ giftId: id, opensAt: openAt }, 201);
     },
   ],
