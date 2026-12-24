@@ -10,7 +10,6 @@ import {
   ArrowUpRight,
   LogOut,
   Heart,
-  Clock3,
   Share2,
   X,
   Copy,
@@ -47,13 +46,6 @@ function TreeModel() {
         angle: i * 2.399,
         color: colors[i % colors.length],
       })),
-    []
-  );
-  const snow = useMemo(
-    () =>
-      new Float32Array(
-        Array.from({ length: 420 }, () => (Math.random() - 0.5) * 8)
-      ),
     []
   );
   const snowPositions = useMemo(
@@ -218,7 +210,7 @@ function App() {
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState(false);
   const [tab, setTab] = useState<'discover' | 'mytree'>('discover');
-  const [countdown, setCountdown] = useState('24:00:00');
+  const [countdown, setCountdown] = useState('');
   useEffect(() => {
     let mounted = true;
     auth
@@ -245,6 +237,17 @@ function App() {
         const mine = list.find(t => t.ownerId === user.userId) || null;
         setMyTree(mine);
       }
+      const sharedSlug = new URLSearchParams(window.location.search).get('tree');
+      const sharedTree = sharedSlug ? list.find(t => t.slug === sharedSlug) : null;
+      if (sharedTree) {
+        setActiveTree(sharedTree);
+        try {
+          const giftsResponse = await api.get('/api/trees/' + sharedTree.id + '/gifts');
+          setGifts(giftsResponse.data.gifts || []);
+        } catch {
+          setGifts([]);
+        }
+      }
     } catch {
       setNotice('Could not load the campus trees. Please refresh.');
     }
@@ -253,15 +256,16 @@ function App() {
     if (authReady) load();
   }, [authReady, user?.userId]);
   useEffect(() => {
-    const t = setInterval(() => {
-      const end = Date.now() + 86400000;
-      const d = new Date(end);
-      setCountdown(
-        [d.getHours(), d.getMinutes(), d.getSeconds()]
-          .map(n => String(n).padStart(2, '0'))
-          .join(':')
-      );
-    }, 1000);
+    const openingAt = new Date('2026-12-25T00:00:00+01:00').getTime();
+    const updateCountdown = () => {
+      const remaining = Math.max(0, openingAt - Date.now());
+      const hours = Math.floor(remaining / 3600000);
+      const minutes = Math.floor((remaining % 3600000) / 60000);
+      const seconds = Math.floor((remaining % 60000) / 1000);
+      setCountdown(remaining === 0 ? 'Gifts are opening now' : [hours, minutes, seconds].map(n => String(n).padStart(2, '0')).join(':'));
+    };
+    updateCountdown();
+    const t = setInterval(updateCountdown, 1000);
     return () => clearInterval(t);
   }, []);
   const signIn = async () => {
@@ -422,15 +426,7 @@ function App() {
               Explore trees <ArrowUpRight size={16} />
             </button>
           </div>
-          <div className="hero-proof">
-            <span className="proof-dots">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            <span>{trees.length} trees growing across FUADSI</span>
-          </div>
+                  <div className="hero-proof"><span className="proof-dots"><i/><i/><i/><i/></span><span>{trees.length} trees growing across FUADSI</span></div><div className="countdown-note"><span>🎁</span><div><small>GIFTS OPEN IN</small><strong>{countdown}</strong></div></div>
         </div>
         <div className="hero-art">
           <div className="art-glow" />
