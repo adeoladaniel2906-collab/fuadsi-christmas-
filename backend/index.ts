@@ -31,9 +31,8 @@ export const handler = router({
   'GET /api/trees': [
     async () => {
       const page = await db.list<Tree>('trees', { limit: 60 });
-      const trees = await Promise.all(
-        page.items.map(async item => {
-          const gifts = await db.list<GiftItem>('gifts', { limit: 100 });
+      const giftsPage = await db.list<GiftItem>('gifts', { limit: 100 });
+      const trees = page.items.map(item => {
           return {
             id: item.id,
             ownerId: item.ownerId,
@@ -41,10 +40,9 @@ export const handler = router({
             slug: item.slug,
             title: item.title,
             createdAt: item.createdAt,
-            giftCount: gifts.items.filter(g => g.treeId === item.id).length,
+            giftCount: giftsPage.items.filter(g => g.treeId === item.id).length,
           };
-        })
-      );
+      });
       return json({
         trees: trees.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       });
@@ -126,7 +124,9 @@ export const handler = router({
       if (tree.ownerId === ctx.user!.userId)
         return error('You cannot leave a gift for your own tree.', 400);
       const createdAt = new Date().toISOString();
-      const openAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      const openingTime = new Date('2026-12-25T00:00:00+01:00');
+      if (Date.now() >= openingTime.getTime()) return error('The gift window has closed. Christmas gifts are opening now.', 410);
+      const openAt = openingTime.toISOString();
       const [id] = await db.add('gifts', [
         {
           treeId: ctx.params.id,
