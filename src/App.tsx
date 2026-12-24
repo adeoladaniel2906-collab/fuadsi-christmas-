@@ -59,7 +59,7 @@ function TreeModel({ customization }: { customization: TreeCustomization }) {
         angle: i * 2.399,
         color: customization.lightColor,
       })),
-    []
+    [customization.lightColor]
   );
   const snowPositions = useMemo(
     () =>
