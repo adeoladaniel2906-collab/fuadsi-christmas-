@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, OrbitControls, Sparkles } from '@react-three/drei';
-import { auth, api, ws } from '@appdeploy/client';
+import { auth, api, ws, notifications as pushNotifications } from '@appdeploy/client';
 import {
   Gift,
   Bell,
@@ -42,6 +42,7 @@ type TreeRecord = {
   createdAt: string;
   giftCount: number;
   customization: TreeCustomization;
+  visibility?: 'public' | 'unlisted' | 'private'; allowGifts?: boolean; anonymousGifts?: boolean; showGiftWall?: boolean;
 };
 type GiftRecord = {
   id: string;
@@ -59,144 +60,40 @@ type NotificationRecord = {
   createdAt: string;
   isRead: boolean;
 };
-function TreeModel({ customization }: { customization: TreeCustomization }) {
-  const lights = useMemo(
-    () =>
-      Array.from({ length: 70 }, (_, i) => ({
-        y: 0.65 + i * 0.052,
-        angle: i * 2.399,
-        color: customization.lightColor,
-      })),
-    [customization.lightColor]
-  );
-  const snowPositions = useMemo(
-    () =>
-      Array.from(
-        { length: 140 },
-        () =>
-          [
-            (Math.random() - 0.5) * 7,
-            Math.random() * 6,
-            (Math.random() - 0.5) * 5,
-          ] as [number, number, number]
-      ),
-    []
-  );
-  useFrame((state, delta) => {
-    state.camera.position.x = THREE.MathUtils.damp(
-      state.camera.position.x,
-      Math.sin(state.clock.elapsedTime * 0.13) * 0.13,
-      2,
-      delta
-    );
-  });
-  return (
-    <group position={[0, -1.1, 0]}>
-      <mesh position={[0, -0.05, 0]}>
-        <cylinderGeometry args={[2.9, 3.15, 0.28, 64]} />
-        <meshStandardMaterial color="#426f3c" roughness={0.92} />
-      </mesh>
-      <mesh position={[0, -0.2, 0]}>
-        <cylinderGeometry args={[3.13, 3.13, 0.18, 64]} />
-        <meshStandardMaterial color="#553b28" />
-      </mesh>
-      <mesh position={[0, 0.15, 0]}>
-        <cylinderGeometry args={[0.17, 0.22, 1.05, 16]} />
-        <meshStandardMaterial color="#79502f" />
-      </mesh>
-      {[0, 1, 2, 3, 4, 5].map(n => (
-        <mesh key={n} position={[0, 0.45 + n * 0.48, 0]}>
-          <cylinderGeometry
-            args={[1.48 - n * 0.205, 0.25 + n * 0.25, 0.85, 48, 1]}
-          />
-          <meshStandardMaterial
-            color={customization.treeColor}
-            roughness={0.5}
-            metalness={0.06}
-          />
-        </mesh>
-      ))}
-      {lights.map((l, i) => {
-        const radius = Math.max(0.22, 1.47 - (l.y - 0.45) * 0.43);
-        return (
-          <mesh
-            key={i}
-            position={[
-              Math.cos(l.angle) * radius,
-              l.y,
-              Math.sin(l.angle) * radius,
-            ]}
-          >
-            <sphereGeometry args={[0.055, 12, 12]} />
-            <meshStandardMaterial
-              color={l.color}
-              emissive={l.color}
-              emissiveIntensity={1.8}
-            />
-          </mesh>
-        );
-      })}
-      {Array.from({ length: 9 }, (_, i) => (
-        <Float
-          key={i}
-          speed={1.5 + i * 0.12}
-          rotationIntensity={0.15}
-          floatIntensity={0.18}
-        >
-          <mesh
-            position={[
-              Math.cos(i * 2.4) * (0.5 + (i % 3) * 0.23),
-              0.72 + (i % 5) * 0.48,
-              Math.sin(i * 2.4) * (0.5 + (i % 3) * 0.23),
-            ]}
-          >
-            <boxGeometry args={[0.14, 0.2, 0.09]} />
-            <meshStandardMaterial color={customization.ornamentColor} roughness={0.8} />
-          </mesh>
-        </Float>
-      ))}
-      <Float speed={1.3} floatIntensity={0.25}>
-        <mesh position={[0, 3.65, 0]}>
-          <dodecahedronGeometry args={[0.28, 0]} />
-          <meshStandardMaterial
-            color={customization.topperColor}
-            metalness={0.65}
-            roughness={0.25}
-            emissive="#a56d18"
-            emissiveIntensity={0.3}
-          />
-        </mesh>
-      </Float>
-      {customization.snowEnabled && <Sparkles
-        count={65}
-        scale={[4.5, 5, 4.5]}
-        size={2.2}
-        speed={0.35}
-        color="#fff7dc"
-      />}
-      {customization.snowEnabled && snowPositions.map((p, i) => (
-        <mesh key={i} position={p}>
-          <sphereGeometry args={[0.018 + (i % 3) * 0.009, 6, 6]} />
-          <meshBasicMaterial color="white" transparent opacity={0.75} />
-        </mesh>
-      ))}
-    </group>
-  );
+function TreeModel({ customization, exploded }: { customization: TreeCustomization; exploded: boolean }) {
+  const lights = useMemo(() => Array.from({ length: 42 }, (_, i) => ({ y: 0.55 + (i / 42) * 2.65, angle: i * 2.399, color: customization.lightColor })), [customization.lightColor]);
+  const ornaments = useMemo(() => Array.from({ length: 22 }, (_, i) => { const y = 0.65 + ((i * 7) % 22) / 22 * 2.45; const radius = 1.38 * (1 - (y - 0.5) / 3.5) + 0.07; const angle = i * 2.4; return { position: [Math.cos(angle) * radius, y, Math.sin(angle) * radius] as [number, number, number], color: i % 3 === 0 ? customization.ornamentColor : (i % 3 === 1 ? '#c83e35' : '#e8c85c') }; }), [customization.ornamentColor]);
+  const starShape = useMemo(() => { const shape = new THREE.Shape(); for (let i = 0; i < 10; i++) { const radius = i % 2 === 0 ? 0.32 : 0.14; const angle = Math.PI / 2 + i * Math.PI / 5; const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius; if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y); } shape.closePath(); return new THREE.ShapeGeometry(shape); }, []);
+  useFrame((state, delta) => { state.camera.position.x = THREE.MathUtils.damp(state.camera.position.x, Math.sin(state.clock.elapsedTime * 0.11) * 0.08, 2, delta); });
+  return <group position={[0, -1.05, 0]}>
+    <mesh position={[0, -0.1, 0]}><cylinderGeometry args={[0.14, 0.18, 1.05, 10]} /><meshStandardMaterial color="#765033" roughness={1} /></mesh>
+    {Array.from({ length: 5 }, (_, n) => <group key={n} position={[0, 0.45 + n * 0.52 + (exploded ? n * 0.24 : 0), 0]}>
+      <mesh rotation={[0, n * 0.18, 0]}><coneGeometry args={[1.58 - n * 0.245, 1.32, 11, 1]} /><meshStandardMaterial color={customization.treeColor} roughness={0.94} flatShading /></mesh>
+      <mesh position={[0, -0.42, 0]}><coneGeometry args={[1.58 - n * 0.245, 0.22, 11, 1]} /><meshStandardMaterial color={customization.treeColor} roughness={1} flatShading /></mesh>
+    </group>)}
+    {lights.map((light, i) => { const radius = Math.max(0.18, 1.42 * (1 - (light.y - 0.5) / 3.7)); return <mesh key={i} position={[Math.cos(light.angle) * radius, light.y + (exploded ? 0.45 : 0), Math.sin(light.angle) * radius]}><sphereGeometry args={[0.052, 8, 8]} /><meshStandardMaterial color={light.color} emissive={light.color} emissiveIntensity={1.3} /></mesh>; })}
+    {ornaments.map((o, i) => <mesh key={i} position={[o.position[0], o.position[1] + (exploded ? 0.45 : 0), o.position[2]]}><sphereGeometry args={[0.095, 12, 10]} /><meshStandardMaterial color={o.color} metalness={0.28} roughness={0.28} /></mesh>)}
+    <mesh geometry={starShape} position={[0, 3.5 + (exploded ? 1.15 : 0), 0.03]}><meshStandardMaterial color={customization.topperColor} emissive={customization.topperColor} emissiveIntensity={0.45} metalness={0.45} side={THREE.DoubleSide} /></mesh>
+    <mesh position={[0, 3.23 + (exploded ? 1.15 : 0), 0]}><cylinderGeometry args={[0.035, 0.035, 0.28, 8]} /><meshStandardMaterial color="#a47a37" /></mesh>
+    <group position={[-0.95, -0.34, 0.48]} rotation={[0, -0.25, 0]}><mesh><boxGeometry args={[0.48, 0.43, 0.42]} /><meshStandardMaterial color="#b52f2c" /></mesh><mesh position={[0, 0.22, 0]}><boxGeometry args={[0.52, 0.07, 0.46]} /><meshStandardMaterial color="#d9b45a" /></mesh><mesh><boxGeometry args={[0.07, 0.48, 0.44]} /><meshStandardMaterial color="#e6c36b" /></mesh></group>
+    <group position={[0.95, -0.37, 0.3]} rotation={[0, 0.3, 0]}><mesh><boxGeometry args={[0.38, 0.34, 0.36]} /><meshStandardMaterial color="#d9b45a" /></mesh><mesh position={[0, 0.18, 0]}><boxGeometry args={[0.42, 0.06, 0.4]} /><meshStandardMaterial color="#a72e29" /></mesh><mesh><boxGeometry args={[0.06, 0.38, 0.38]} /><meshStandardMaterial color="#a72e29" /></mesh></group>
+    {customization.snowEnabled && <Sparkles count={24} scale={[4, 4.5, 4]} size={1.6} speed={0.2} color="#fff7dc" />}
+  </group>;
 }
-
 function TreeScene({ customization = DEFAULT_CUSTOMIZATION }: { customization?: TreeCustomization }) {
+  const [exploded, setExploded] = useState(false);
   return (
     <div className="scene">
       <Canvas
         camera={{ position: [0, 2.1, 8.5], fov: 38 }}
-        dpr={[1, 1.5]}
-        gl={{ antialias: true, alpha: true }}
+        dpr={typeof window !== 'undefined' && window.innerWidth < 640 ? 0.85 : 1}
+        gl={{ antialias: typeof window === 'undefined' || window.innerWidth >= 640, alpha: true, powerPreference: 'low-power' }}
       >
         <ambientLight intensity={1.5} />
         <directionalLight position={[4, 7, 5]} intensity={2.2} />
         <pointLight position={[-4, 2, 3]} color="#ffdca1" intensity={1.5} />
         <Suspense fallback={null}>
-          <TreeModel customization={customization} />
+          <TreeModel customization={customization} exploded={exploded} />
         </Suspense>
         <OrbitControls
           enablePan={false}
@@ -204,13 +101,12 @@ function TreeScene({ customization = DEFAULT_CUSTOMIZATION }: { customization?: 
           maxDistance={11}
           minPolarAngle={0.85}
           maxPolarAngle={1.75}
-          autoRotate
-          autoRotateSpeed={0.35}
+          autoRotate={typeof window === 'undefined' || window.innerWidth >= 640}
+          autoRotateSpeed={0.2}
         />
       </Canvas>
-      <div className="scene-hint">
-        <span>✦</span> Drag to explore
-      </div>
+      <button className="explode-control" onClick={() => setExploded(v => !v)}>{exploded ? 'Reassemble tree' : 'Explore tree layers'}</button>
+      <div className="scene-hint"><span>✦</span> Drag to explore</div>
     </div>
   );
 }
@@ -236,6 +132,15 @@ function App() {
   const [countdown, setCountdown] = useState('');
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [pushState, setPushState] = useState('');
+  const [visibility, setVisibility] = useState<'public'|'unlisted'|'private'>('public');
+  const [allowGifts, setAllowGifts] = useState(true);
+  const [anonymousGifts, setAnonymousGifts] = useState(false);
+  const [showGiftWall, setShowGiftWall] = useState(true);
+  const [events, setEvents] = useState<any[]>([]);
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [eventTitle, setEventTitle] = useState(''); const [eventDate, setEventDate] = useState(''); const [eventVenue, setEventVenue] = useState(''); const [eventDetails, setEventDetails] = useState('');
   const wsRef = useRef<ReturnType<typeof ws.connect> | null>(null);
   useEffect(() => {
     let mounted = true;
@@ -256,15 +161,12 @@ function App() {
   }, []);
   const load = async () => {
     try {
-      const r = await api.get('/api/trees');
-      const list = (r.data?.trees || []) as TreeRecord[];
-      setTrees(list);
-      if (user) {
-        const mine = list.find(t => t.ownerId === user.userId) || null;
-        setMyTree(mine);
-      }
+      const r = await api.get('/api/trees'); const list = (r.data?.trees || []) as TreeRecord[]; setTrees(list);
+      if (user) { try { const own = await api.get('/api/my-tree'); setMyTree(own.data?.tree || null); } catch { setMyTree(null); } }
+      try { const ev = await api.get('/api/events'); setEvents(ev.data?.events || []); } catch { setEvents([]); }
       const sharedSlug = new URLSearchParams(window.location.search).get('tree');
-      const sharedTree = sharedSlug ? list.find(t => t.slug === sharedSlug) : null;
+      let sharedTree = sharedSlug ? list.find(t => t.slug === sharedSlug) : null;
+      if (sharedSlug && !sharedTree) { try { const shared = await api.get('/api/trees/slug/' + encodeURIComponent(sharedSlug)); sharedTree = shared.data?.tree || null; } catch { sharedTree = null; } }
       if (sharedTree) {
         setActiveTree(sharedTree);
         try {
@@ -333,6 +235,14 @@ function App() {
     const t = setInterval(updateCountdown, 1000);
     return () => clearInterval(t);
   }, []);
+  const enablePush = async () => {
+    try {
+      const env = await pushNotifications.getEnvironment();
+      if (!env.isSupported) { setPushState('Push alerts are not supported in this browser.'); return; }
+      await pushNotifications.subscribe();
+      setPushState('Push alerts enabled on this device.');
+    } catch (e) { setPushState(e instanceof Error ? e.message : 'Could not enable push alerts.'); }
+  };
   const signIn = async () => {
     try {
       await auth.signInWithRedirect();
@@ -347,7 +257,7 @@ function App() {
     if (!title.trim()) return;
     setBusy(true);
     try {
-      const r = await api.post('/api/trees', { title: title.trim(), customization: draftCustomization });
+      const r = await api.post('/api/trees', { title: title.trim(), customization: draftCustomization, visibility, allowGifts, anonymousGifts, showGiftWall });
       setMyTree(r.data.tree);
       setShowCreate(false);
       setTitle('');
@@ -367,7 +277,7 @@ function App() {
     try {
       const r = await api.put('/api/trees/' + myTree.id, {
         title: title.trim(),
-        customization: draftCustomization,
+        customization: draftCustomization, visibility, allowGifts, anonymousGifts, showGiftWall,
       });
       setMyTree(r.data.tree);
       setShowCustomize(false);
@@ -380,6 +290,8 @@ function App() {
       setBusy(false);
     }
   };
+  const createEvent = async (e: React.FormEvent) => { e.preventDefault(); if (!eventTitle.trim() || !eventDate || !eventVenue.trim()) return; try { await api.post('/api/events',{title:eventTitle.trim(),startsAt:new Date(eventDate).toISOString(),venue:eventVenue.trim(),details:eventDetails.trim()}); setEventTitle('');setEventDate('');setEventVenue('');setEventDetails('');setShowEventForm(false);const r=await api.get('/api/events');setEvents(r.data?.events||[]);setNotice('Campus event added.'); } catch(e){setNotice(e instanceof Error?e.message:'Could not add event.');} };
+  const deleteEvent = async (id:string) => { try { await api.delete('/api/events/'+id);setEvents(events.filter(ev=>ev.id!==id)); } catch(e){setNotice(e instanceof Error?e.message:'Could not remove event.');} };
   const markNotificationRead = async (notificationId: string) => {
     try {
       await api.put('/api/notifications/' + notificationId + '/read', {});
@@ -397,6 +309,17 @@ function App() {
     } catch {
       setGifts([]);
     }
+  };
+  const reportTree = async (tree: TreeRecord) => {
+    if (!user) { await signIn(); return; }
+    const reason = window.prompt('Why are you reporting this tree? (Spam, harassment, inappropriate content, other)');
+    if (!reason?.trim()) return;
+    const details = window.prompt('Add details (optional)') || '';
+    try {
+      await api.post('/api/reports', { treeId: tree.id, reason, details });
+      setNotice('Report submitted. It has been saved for moderation review.');
+      setActiveTree(null);
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Could not submit report.'); }
   };
   const sendGift = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -438,7 +361,7 @@ function App() {
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="#">
-          <span className="brand-mark">✳</span> FUADSI <b>WINTER</b>
+          <span className="brand-mark">✳</span> FUADSI Winter
         </a>
         <nav>
           <button
@@ -483,6 +406,7 @@ function App() {
                   </div>
                 )}
               </div>
+              <button className="push-enable" onClick={enablePush} title="Enable alerts when the app is closed"><Bell size={14}/> Alerts</button>
               <span className="avatar">
                 {(user.name || user.email || 'F').slice(0, 1).toUpperCase()}
               </span>
@@ -567,7 +491,9 @@ function App() {
           <span>✳</span> KINDNESS LOOKS GOOD ON EVERYONE <span>✳</span>
         </div>
       </section>
+      <section className="events-section"><div className="section-head"><div><div className="eyebrow">CAMPUS CALENDAR</div><h2>What’s happening at FUADSI</h2><p>Share a gathering, celebration or campus activity.</p></div>{user && <button className="secondary compact" onClick={()=>setShowEventForm(!showEventForm)}><Plus size={15}/> Add event</button>}</div>{showEventForm && <form className="event-form" onSubmit={createEvent}><input required maxLength={70} placeholder="Event name" value={eventTitle} onChange={e=>setEventTitle(e.target.value)}/><input required type="datetime-local" value={eventDate} onChange={e=>setEventDate(e.target.value)}/><input required maxLength={90} placeholder="Venue" value={eventVenue} onChange={e=>setEventVenue(e.target.value)}/><textarea maxLength={300} placeholder="Details (optional)" value={eventDetails} onChange={e=>setEventDetails(e.target.value)}/><button className="primary compact">Publish event</button></form>}<div className="event-grid">{events.map(ev=><article className="event-card" key={ev.id}><span className="eyebrow">{new Date(ev.startsAt).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</span><h3>{ev.title}</h3><p>{ev.venue}</p>{ev.details&&<small>{ev.details}</small>}{ev.createdBy===user?.userId&&<button className="report-link" onClick={()=>deleteEvent(ev.id)}>Remove event</button>}</article>)}{events.length===0&&<p className="no-events">No campus events posted yet.</p>}</div></section>
       <section className="discover-section" id="discover">
+        <div className="tree-search"><input aria-label="Search students and trees" placeholder="Search students or trees" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />{pushState && <span role="status">{pushState}</span>}</div>
         <div className="section-head">
           <div>
             <div className="eyebrow">THE CAMPUS GARDEN</div>
@@ -628,6 +554,7 @@ function App() {
                 <button className="text-link" onClick={() => {
                   setTitle(myTree.title);
                   setDraftCustomization(myTree.customization || DEFAULT_CUSTOMIZATION);
+                  setVisibility(myTree.visibility || 'public'); setAllowGifts(myTree.allowGifts !== false); setAnonymousGifts(myTree.anonymousGifts === true); setShowGiftWall(myTree.showGiftWall !== false);
                   setShowCustomize(true);
                 }}>
                   Personalize <SparkleIcon size={14} />
@@ -641,7 +568,7 @@ function App() {
           {(tab === 'mytree'
             ? trees.filter(t => t.ownerId === user?.userId)
             : trees
-          ).map((tree, i) => (
+          ).filter(tree => (tree.title + ' ' + tree.ownerName).toLowerCase().includes(searchTerm.toLowerCase())).map((tree, i) => (
             <article
               className="tree-card"
               key={tree.id}
@@ -681,7 +608,7 @@ function App() {
       </section>
       <footer>
         <a className="brand" href="#">
-          <span className="brand-mark">✳</span> FUADSI <b>WINTER</b>
+          <span className="brand-mark">✳</span> FUADSI Winter
         </a>
         <span>
           Made with a little extra kindness.{' '}
@@ -720,11 +647,13 @@ function App() {
                   <label>Tree name</label>
                   <input
                     autoFocus
-                    maxLength={48}
+                    maxLength={24}
                     placeholder="e.g. Daniel's little corner"
                     value={title}
                     onChange={e => setTitle(e.target.value)}
                   />
+                  <label>Tree visibility</label><select value={visibility} onChange={e=>setVisibility(e.target.value as 'public'|'unlisted'|'private')}><option value="public">Public</option><option value="unlisted">Unlisted (link only)</option><option value="private">Private (only me)</option></select>
+                  <label className="toggle-label"><input type="checkbox" checked={allowGifts} onChange={e=>setAllowGifts(e.target.checked)}/> Accept gifts</label><label className="toggle-label"><input type="checkbox" checked={anonymousGifts} onChange={e=>setAnonymousGifts(e.target.checked)}/> Hide sender names</label><label className="toggle-label"><input type="checkbox" checked={showGiftWall} onChange={e=>setShowGiftWall(e.target.checked)}/> Show gift wall</label>
                   <label>Tree colour</label>
                   <select value={draftCustomization.treeColor} onChange={e => setDraftCustomization({ ...draftCustomization, treeColor: e.target.value })}>
                     <option value="#237b59">Evergreen</option>
@@ -810,7 +739,7 @@ function App() {
                   By {activeTree.ownerName} · {activeTree.giftCount} gifts
                 </p>
                 <div className="tree-preview"><TreeScene customization={activeTree.customization || DEFAULT_CUSTOMIZATION} /></div>
-                <div className="gift-list">
+                {activeTree.showGiftWall !== false && <div className="gift-list">
                   {gifts.length ? (
                     gifts.map(g => (
                       <div className="gift-row" key={g.id}>
@@ -833,9 +762,10 @@ function App() {
                       No gifts yet. You could be the first.
                     </p>
                   )}
-                </div>
+                </div>}
                 <button
                   className="primary full"
+                  disabled={activeTree.allowGifts === false}
                   onClick={() => {
                     if (!user) {
                       signIn();
@@ -844,14 +774,10 @@ function App() {
                     setShowGift(true);
                   }}
                 >
-                  <Gift size={16} /> Leave a gift
+                  <Gift size={16} /> {activeTree.allowGifts === false ? 'Gifts are turned off' : 'Leave a gift'}
                 </button>
-                <button
-                  className="secondary full"
-                  onClick={() => share(activeTree)}
-                >
-                  <Copy size={15} /> Copy tree link
-                </button>
+                <button className="secondary full" onClick={() => share(activeTree)}><Copy size={15} /> Copy tree link</button>
+                {user?.userId !== activeTree.ownerId && <button className="report-link" onClick={() => reportTree(activeTree)}>Report this tree</button>}
               </>
             ) : null}
           </section>

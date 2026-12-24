@@ -883,3 +883,17 @@ footer > span:nth-child(2) svg {
     padding: 13px 16px;
   }
 }
+
+.hero { background:#f5f3ec; } .art-glow { display:none; } .card-art,.card-1,.card-2,.card-3 { background:#e3e9df; } .custom-preview,.tree-preview { background:#e8eee4; }
+.push-enable,.explode-control { border:1px solid #d6d8cd; border-radius:24px; background:#fffefa; color:#294638; padding:9px 12px; display:inline-flex; align-items:center; gap:7px; font:600 11px 'DM Sans'; cursor:pointer; }
+.tree-search { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 24px; } .tree-search input { width:min(100%,380px); border:1px solid #dedfd5; border-radius:28px; padding:13px 17px; background:#fffefa; color:#293e32; font:13px 'DM Sans'; } .tree-search span { color:#56705e; font-size:11px; }
+.explode-control { position:absolute; z-index:3; top:12px; left:12px; } .scene canvas { touch-action:pan-y; }
+@media(max-width:640px){.scene{height:300px}.hero-art{height:340px}.tree-grid{grid-template-columns:1fr}.push-enable{padding:8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.report-link{border:0;background:transparent;color:#9b594b;text-decoration:underline;font:500 11px 'DM Sans';padding:10px;cursor:pointer;display:block;margin:6px auto 0}
+
+.brand b{display:none}.brand{letter-spacing:.12em}.scene{background:transparent}.card-art,.card-1,.card-2,.card-3{background:#e3e9df!important}.custom-preview,.tree-preview{background:#e8eee4!important}.hero-art{background:#f5f3ec}
+@media(max-width:640px){.scene{height:290px}.hero-art{height:330px}.tree-grid{grid-template-columns:1fr 1fr}.card-art{height:150px}}
+
+.events-section{padding:42px clamp(22px,7.5vw,112px);background:#f0efe7;border-top:1px solid #e4e1d7}.event-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:22px}.event-card{background:#fffefa;border:1px solid #e5e2d8;border-radius:8px;padding:18px}.event-card h3{font:500 20px 'Playfair Display';color:#263d31;margin:10px 0 6px}.event-card p,.event-card small,.no-events{font-size:12px;color:#7f887d}.event-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0}.event-form input,.event-form textarea{border:1px solid #dedfd5;border-radius:6px;background:#fffefa;padding:12px;font:12px 'DM Sans';color:#293e32}.event-form textarea{grid-column:1/-1;min-height:65px}.event-form button{justify-self:start}@media(max-width:560px){.events-section{padding:32px 18px}.event-form{grid-template-columns:1fr}}
