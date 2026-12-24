@@ -1,34 +1,35 @@
-# FUADSI Winter 🎄
+# FUADSI Winter
 
-A 3D Christmas tree and gift-sharing experience for the FUADSI community.
+A Christmas tree and gift-sharing experience for the FUADSI community.
 
-## Current deployment
+## Live app
+https://fuadsi-winter-2tpoa1.v2.appdeploy.ai/
 
-- Live app: https://fuadsi-winter-2tpoa1.v2.appdeploy.ai/
-- Frontend: React, Vite, Three.js, React Three Fiber
-- Authentication, API and database: AppDeploy managed services
-
-## Features
-
-- Interactive procedural 3D Christmas tree with lights, ornaments, snow and orbit controls
-- Per-student tree creation and saved personalization (tree, light, ornament and topper colours, plus snow toggle)
-- Live 3D preview while personalizing and on shared tree pages
-- Student sign-in
-- Campus tree discovery and shareable tree links
-- Gift messages with server-enforced delayed reveal
-- Durable in-app gift notifications with realtime updates
-- Responsive desktop and mobile interface
+## Product features
+- Individual student-owned 3D Christmas trees with saved personalisation.
+- Procedural evergreen tree model, ornaments, lights, star topper, gifts and exploded-layer inspection.
+- Campus tree discovery and student/tree search.
+- Gift messages with a server-enforced reveal schedule.
+- Durable in-app notifications, realtime inbox updates and opt-in web push.
+- Tree visibility: public, unlisted and private.
+- Gift controls: accept/disable gifts, hide sender names, show/hide the gift wall.
+- Student-submitted tree reports saved for moderation review.
+- Campus event listing and community event creation/removal by the event creator.
+- Responsive interface and reduced mobile 3D rendering load.
 
 ## Architecture
+AppDeploy remains the managed authentication, API and database provider. Railway is not used as the backend. The user-facing brand is FUADSI Winter; infrastructure names are not part of the product UI.
 
-AppDeploy provides the managed authentication, API runtime and application database. The app does not need a separately hosted backend or database for this release. AppDeploy is an infrastructure provider, not the product brand; its name is not displayed in the normal app interface.
+## Native mobile shells
+Capacitor scaffolding is included for Android (Kotlin) and iOS (Swift). The native shells load the current hosted frontend and keep AppDeploy as the backend.
 
-The frontend uses the AppDeploy client SDK and the backend uses its server SDK. These modules are supplied by the AppDeploy build/runtime and are not standalone npm packages.
+Native push is **not production-ready** until Firebase Cloud Messaging credentials for Android and APNs credentials for iOS are configured, a native token registration path is connected to the delivery provider, and physical-device background/terminated-state tests pass. Do not commit `google-services.json`, APNs keys, signing certificates or secrets.
 
-## Before wider campus rollout
+See [native/README.md](native/README.md) for setup steps.
 
-- Run real multi-account acceptance tests for tree ownership, personalization, gift delivery and realtime notifications.
-- Add reporting, blocking and moderation controls.
-- Review privacy and public tree-sharing defaults.
-- Add opt-in push notifications for users who want alerts while the app is closed.
-- Confirm the Christmas gift-opening schedule with the organizers.
+## Release checks still required
+- Exercise public, unlisted and private tree access with separate student accounts.
+- Verify gift permissions, anonymous sender display and hidden gift-wall behavior.
+- Test event creation and creator-only removal across accounts.
+- Test push delivery on Android and iOS physical devices with the required credentials.
+- Generate signed Android and iOS release builds and test app lifecycle behavior.
