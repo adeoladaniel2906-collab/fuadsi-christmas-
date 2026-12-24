@@ -1,0 +1,68 @@
+[
+  {
+    "name": "Create a personal tree and retain it",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "authenticated tree creation",
+      "one-tree-per-user rule",
+      "persistent tree listing"
+    ],
+    "description": "A signed-in student creates a named tree and sees it in the campus garden after returning to the page.",
+    "steps": [
+      "Sign in as a student",
+      "Create a tree named Winter Corner",
+      "Open My tree and refresh the page"
+    ],
+    "expected": "The student's Winter Corner tree appears in My tree and the campus garden with the same owner."
+  },
+  {
+    "name": "Send a gift to another student's tree",
+    "viewport": "desktop",
+    "covers": [
+      "authenticated gift creation",
+      "gift ownership boundary",
+      "message validation"
+    ],
+    "description": "A signed-in sender leaves a message for another student's tree and cannot gift their own tree.",
+    "steps": [
+      "Sign in as Actor A and create a tree",
+      "Sign in as Actor B and open Actor A's tree",
+      "Leave a gift with a message",
+      "Open Actor B's own tree and attempt to gift it"
+    ],
+    "expected": "Actor A's tree shows one unopened gift with a hidden message; Actor B cannot gift their own tree."
+  },
+  {
+    "name": "Keep gift messages hidden until their opening time",
+    "viewport": "mobile",
+    "covers": [
+      "scheduled gift reveal",
+      "private gift message handling",
+      "mobile gift flow"
+    ],
+    "description": "A visitor can see that a gift exists but cannot read its message before the opening time.",
+    "steps": [
+      "Open a tree that has a gift scheduled for later",
+      "Inspect the gift card before its opening time",
+      "Open the same gift after its opening time"
+    ],
+    "expected": "Before opening, the sender and message remain hidden; after opening, the sender and message are revealed."
+  },
+  {
+    "name": "Validate empty tree and gift forms",
+    "viewport": "mobile",
+    "covers": [
+      "required tree title validation",
+      "required gift message validation",
+      "visible error handling"
+    ],
+    "description": "Empty submissions are blocked and the user receives a clear validation message.",
+    "steps": [
+      "Open Create your tree and submit an empty title",
+      "Enter a valid tree title and create it",
+      "Open another student's tree and submit an empty gift message"
+    ],
+    "expected": "Empty values are rejected without creating a tree or gift, and the form remains usable."
+  }
+]
