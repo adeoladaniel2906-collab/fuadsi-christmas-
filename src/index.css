@@ -579,7 +579,8 @@ footer > span:nth-child(2) svg {
   color: #92958b;
 }
 .modal input,
-.modal textarea {
+.modal textarea,
+.modal select {
   border: 1px solid #dedfd5;
   border-radius: 6px;
   background: #fffefa;
@@ -590,9 +591,48 @@ footer > span:nth-child(2) svg {
   resize: vertical;
 }
 .modal input:focus,
-.modal textarea:focus {
+.modal textarea:focus,
+.modal select:focus {
   border-color: #78947e;
   box-shadow: 0 0 0 3px #78947e20;
+}
+.modal select {
+  border: 1px solid #dedfd5;
+  border-radius: 6px;
+  background: #fffefa;
+  padding: 13px;
+  font: 12px 'DM Sans';
+  color: #293e32;
+}
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500 !important;
+}
+.toggle-label input {
+  width: 16px;
+  height: 16px;
+  accent-color: #315b49;
+}
+.custom-preview,
+.tree-preview {
+  border: 1px solid #e6e3d8;
+  border-radius: 8px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #e8eee4, #f5f3ec);
+  margin: 8px 0;
+}
+.custom-preview .scene {
+  height: 230px;
+}
+.tree-preview .scene {
+  height: 210px;
+}
+.my-tree-actions {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 .full {
   width: 100%;
