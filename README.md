@@ -33,3 +33,4 @@ See [native/README.md](native/README.md) for setup steps.
 - Test event creation and creator-only removal across accounts.
 - Test push delivery on Android and iOS physical devices with the required credentials.
 - Generate signed Android and iOS release builds and test app lifecycle behavior.
+a new feature is coming about speak to your future self you ask your future self a question and the app reminds you the following year which is  2028 you see those questions and you answer yourself whether you have fulfilled your goals 
