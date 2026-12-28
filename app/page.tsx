@@ -9,7 +9,10 @@ export default function HomePage() {
         <Link className="wordmark" href="/" aria-label="Novara home">
           novara<span aria-hidden="true">.</span>
         </Link>
-        <span className="header-note">A new chapter is taking shape</span>
+        <nav className="header-actions" aria-label="Account">
+          <Link href="/sign-in">Sign in</Link>
+          <Link href="/sign-up">Create account</Link>
+        </nav>
       </header>
 
       <section className="intro" aria-labelledby="page-title">
