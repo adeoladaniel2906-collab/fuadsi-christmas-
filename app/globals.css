@@ -294,3 +294,19 @@ h1 em {
   font-size: 12px;
   line-height: 1.6;
 }
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
+.auth-divider::before, .auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.google-auth { display: grid; gap: 8px; }
