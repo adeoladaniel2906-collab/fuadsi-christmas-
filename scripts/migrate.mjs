@@ -51,7 +51,7 @@ try {
   `);
 
   const files = (await readdir(migrationsDirectory))
-    .filter((file) => /^\\d{4}_[a-z0-9_-]+\\.sql$/i.test(file))
+    .filter((file) => /^\d{4}_[a-z0-9_-]+\.sql$/i.test(file))
     .sort();
 
   for (const file of files) {
