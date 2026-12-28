@@ -18,9 +18,9 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 
 async function proxyAuthRequest(request: NextRequest) {
-  const authBaseUrl = process.env.BETTER_AUTH_URL;
+  const authServiceUrl = process.env.AUTH_SERVICE_URL;
   const appOrigin = process.env.APP_ORIGIN;
-  if (!authBaseUrl || !appOrigin) {
+  if (!authServiceUrl || !appOrigin) {
     return NextResponse.json({ error: "Authentication is not configured." }, { status: 503 });
   }
 
@@ -29,7 +29,7 @@ async function proxyAuthRequest(request: NextRequest) {
     return NextResponse.json({ error: "Origin not allowed." }, { status: 403 });
   }
 
-  const upstreamUrl = new URL(request.nextUrl.pathname + request.nextUrl.search, authBaseUrl);
+  const upstreamUrl = new URL(request.nextUrl.pathname + request.nextUrl.search, authServiceUrl);
   const headers = new Headers(request.headers);
   for (const name of HOP_BY_HOP_HEADERS) headers.delete(name);
 
