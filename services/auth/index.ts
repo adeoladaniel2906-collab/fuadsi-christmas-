@@ -74,10 +74,12 @@ const auth = betterAuth({
       "/sign-up/email": { window: 60, max: 5 },
       "/request-password-reset": { window: 60, max: 3 },
       "/reset-password": { window: 60, max: 5 },
+      "/token": { window: 60, max: 300 },
     },
   },
   socialProviders,
   advanced: {
+    useSecureCookies: true,
     ipAddress: { ipAddressHeaders: ["x-real-ip"] },
     defaultCookieAttributes: {
       sameSite: "lax",
