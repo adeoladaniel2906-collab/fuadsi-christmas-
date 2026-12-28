@@ -1,0 +1,78 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const HOP_BY_HOP_HEADERS = new Set([
+  "connection",
+  "content-length",
+  "content-encoding",
+  "host",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+async function proxyAuthRequest(request: NextRequest) {
+  const authBaseUrl = process.env.BETTER_AUTH_URL;
+  const appOrigin = process.env.APP_ORIGIN;
+  if (!authBaseUrl || !appOrigin) {
+    return NextResponse.json({ error: "Authentication is not configured." }, { status: 503 });
+  }
+
+  const requestOrigin = request.headers.get("origin");
+  if (requestOrigin && requestOrigin !== appOrigin) {
+    return NextResponse.json({ error: "Origin not allowed." }, { status: 403 });
+  }
+
+  const upstreamUrl = new URL(request.nextUrl.pathname + request.nextUrl.search, authBaseUrl);
+  const headers = new Headers(request.headers);
+  for (const name of HOP_BY_HOP_HEADERS) headers.delete(name);
+
+  const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
+
+  try {
+    const upstream = await fetch(upstreamUrl, {
+      method: request.method,
+      headers,
+      body,
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const responseHeaders = new Headers();
+    upstream.headers.forEach((value, name) => {
+      if (!HOP_BY_HOP_HEADERS.has(name.toLowerCase()) && name.toLowerCase() !== "set-cookie") {
+        responseHeaders.set(name, value);
+      }
+    });
+
+    // Preserve individual Set-Cookie headers. Combining them breaks cookie parsing.
+    for (const cookie of upstream.headers.getSetCookie()) {
+      responseHeaders.append("Set-Cookie", cookie);
+    }
+    responseHeaders.set("Cache-Control", "no-store");
+
+    return new NextResponse(upstream.body, {
+      status: upstream.status,
+      headers: responseHeaders,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Authentication service is temporarily unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+}
+
+export const GET = proxyAuthRequest;
+export const POST = proxyAuthRequest;
+export const PUT = proxyAuthRequest;
+export const PATCH = proxyAuthRequest;
+export const DELETE = proxyAuthRequest;
+export const OPTIONS = proxyAuthRequest;
