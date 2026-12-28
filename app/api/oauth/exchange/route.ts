@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SESSION_COOKIE = "better-auth.session_token";
+const SESSION_COOKIE = "__Secure-better-auth.session_token";
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 export async function POST(request: NextRequest) {
