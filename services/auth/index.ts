@@ -133,7 +133,13 @@ const server = Bun.serve({
       return Response.json({ error: "Origin not allowed" }, { status: 403 });
     }
     if (url.pathname === "/health") {
-      return Response.json({ status: "ok", service: "novara-auth" }, { headers });
+      try {
+        await ready;
+        await pool.query("SELECT 1");
+        return Response.json({ status: "ok", service: "novara-auth" }, { headers });
+      } catch {
+        return Response.json({ status: "not_ready", service: "novara-auth" }, { status: 503, headers });
+      }
     }
     if (url.pathname === "/providers") {
       return Response.json({ emailPassword: true, google: googleEnabled }, { headers });
@@ -180,7 +186,7 @@ const server = Bun.serve({
         headers: responseHeaders,
       });
     } catch (error) {
-      console.error("Auth request failed", error);
+      console.error("Auth request failed", error instanceof Error ? error.name : "UnknownError");
       return Response.json({ error: "Authentication service unavailable" }, { status: 503, headers });
     }
   },
