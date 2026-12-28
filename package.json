@@ -34,7 +34,8 @@
     "react-dom": "^19.2.0",
     "server-only": "0.0.1",
     "three": "^0.182.0",
-    "drizzle-orm": "^0.44.7"
+    "drizzle-orm": "^0.44.7",
+    "jose": "^6.1.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
