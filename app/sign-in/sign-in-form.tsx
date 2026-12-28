@@ -45,10 +45,13 @@ export function SignInForm() {
         <span>Email address</span>
         <input className="auth-input" type="email" name="email" autoComplete="email" required maxLength={254} />
       </label>
-      <label className="auth-field">
-        <span>Password</span>
-        <input className="auth-input" type="password" name="password" autoComplete="current-password" required minLength={8} maxLength={128} />
-      </label>
+      <div className="auth-password-row">
+        <label className="auth-field">
+          <span>Password</span>
+          <input className="auth-input" type="password" name="password" autoComplete="current-password" required minLength={8} maxLength={128} />
+        </label>
+        {process.env.NEXT_PUBLIC_PASSWORD_RESET_ENABLED === "true" ? <Link href="/forgot-password">Forgot password?</Link> : null}
+      </div>
       {error ? <p className="auth-error" role="alert">{error}</p> : null}
       <button className="auth-button" type="submit" disabled={loading}>
         {loading ? "Signing in…" : "Sign in"}
