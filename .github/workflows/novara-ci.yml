@@ -50,8 +50,11 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Audit production dependencies
+      - name: Audit all dependencies
         run: npm audit --audit-level=high
+
+      - name: Verify Capacitor CLI after patched tar override
+        run: npx cap --version
 
       - name: Type-check
         run: npm run typecheck
