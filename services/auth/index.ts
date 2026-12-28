@@ -21,6 +21,9 @@ for (const value of [baseURL, jwtIssuer]) {
 if (parsedAppOrigin.protocol !== "https:" || parsedAppOrigin.origin !== appOrigin) {
   throw new Error("APP_ORIGIN must be an HTTPS origin without a path or trailing slash.");
 }
+if (baseURL !== appOrigin) {
+  throw new Error("BETTER_AUTH_URL must exactly match APP_ORIGIN.");
+}
 if (jwtIssuer !== baseURL) {
   throw new Error("AUTH_JWT_ISSUER must exactly match BETTER_AUTH_URL.");
 }
