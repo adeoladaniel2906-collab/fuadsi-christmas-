@@ -1,12 +1,12 @@
 # Railway + Next.js Migration Audit
 
-**Status:** Initial source audit, 2026-12-28  
+**Status:** Updated source and infrastructure audit, 2026-12-28  
 **Target:** Railway only; Next.js App Router; Railway PostgreSQL  
 **Data policy:** No legacy customer data is deleted, overwritten, or claimed as migrated without a verified export and reconciliation.
 
 ## Executive finding
 
-The current production source is a Vite/React application with AppDeploy as its frontend SDK, API runtime, database abstraction, realtime layer, and notification provider. Railway currently has a live Better Auth service and a PostgreSQL service, but the Railway web service has no public domain and its latest deployment failed. The existing source is not a Next.js application.
+The default branch still contains a Vite/React application with AppDeploy as its frontend SDK, API runtime, database abstraction, realtime layer, and notification provider. The dedicated Novara migration branch now contains a Next.js App Router foundation, server-only PostgreSQL pool, health endpoint, standalone output, initial security headers, and guarded SQL migration runner. Railway has a live Better Auth service and PostgreSQL service, but the web service has no public domain and its latest deployment failed. The Next.js branch has not yet passed CI or been deployed.
 
 The existing Railway auth experiment is not a safe completed migration: its frontend and backend integration code still points at AppDeploy API/database resources, while the auth service has an AppDeploy origin and JWT audience hard-coded into its source. It must not be treated as a working end-to-end Railway backend.
 
@@ -18,12 +18,13 @@ The existing Railway auth experiment is not a safe completed migration: its fron
 - Backend: `backend/index.ts`, importing `@appdeploy/sdk`.
 - Frontend: `src/App.tsx`, importing `@appdeploy/client`.
 - Realtime: `backend/realtime-subscribers.ts` and `backend/realtime.ts`, also using AppDeploy SDKs.
-- Capacitor remote URL: `capacitor.config.ts` still points to the legacy AppDeploy app.
-- No `package-lock.json` is present on `main`; therefore the current project cannot use a reproducible `npm ci` install yet.
+- On the Novara migration branch, Capacitor no longer hard-codes the legacy hosted URL; it accepts `CAPACITOR_SERVER_URL` after a Railway domain is assigned.
+- No verified lockfile has yet been committed to the migration branch; a CI workflow is configured to generate one and then run install, typecheck, lint, and production build.
 - The earlier Railway foundation PR changes Node/Vite settings and documentation only. It does not remove the AppDeploy runtime or create a Next.js app. It should not be merged as a completed migration.
 - Railway web service currently has no public domain and no configured service variables. Its latest deployment is failed.
 - Railway auth service is live at its Railway service domain. Production auth still has hard-coded legacy origin/audience configuration.
-- Railway PostgreSQL currently has auth tables and existing auth rows. This audit does not modify them.
+- Railway PostgreSQL is PostgreSQL 18, with the Better Auth `user`, `session`, `account`, `jwks`, `verification`, and `winter_oauth_handoffs` tables. The read-only audit observed 2 users and 9 sessions. No application-domain tables have been migrated.
+- Railway PostgreSQL point-in-time recovery is disabled and no automatic backup schedule is configured. Disk use was approximately 104 MB of a 500 MB volume at the time of audit. No database changes were made.
 
 ## Existing application behavior to preserve
 
@@ -57,7 +58,7 @@ The UI also includes tree customization, public/unlisted/private visibility, gif
 3. Several list operations read a fixed maximum page size and filter in application code. The PostgreSQL implementation must use indexed queries, explicit pagination, and bounded response sizes.
 4. Existing realtime subscriptions store connection identifiers through the AppDeploy runtime. They must be replaced with a Railway-compatible realtime strategy; no AppDeploy SDK or connection lifecycle assumptions can remain.
 5. The frontend stores Railway auth tokens in sessionStorage in the abandoned migration experiment. The Next.js implementation should prefer server-managed, secure, HttpOnly, SameSite cookies and avoid exposing bearer tokens to browser JavaScript.
-6. The current Railway auth service has a legacy frontend origin and JWT audience hard-coded. Issuer, audience, trusted origins, and CORS allowlist must be configured consistently and verified on the server before cutover.
+6. The current Railway auth service has a legacy frontend origin and JWT audience hard-coded. Its PostgreSQL pool also sets `rejectUnauthorized: false`, disabling TLS certificate verification. Issuer, audience, trusted origins, CORS allowlist, and database TLS trust must be configured consistently and verified before cutover.
 7. The existing auth experiment maps Railway identities to legacy user IDs by querying an AppDeploy table. That mapping cannot remain in the final architecture. A PostgreSQL identity mapping and a verified legacy export are required.
 8. No verified export of legacy users, trees, gifts, notifications, events, reports, or other customer records has been provided in this repository audit. No data migration can be claimed yet.
 
@@ -66,7 +67,7 @@ The UI also includes tree customization, public/unlisted/private visibility, gif
 - **Next.js App Router** on Railway for the web application, server-rendered pages, route handlers, and server actions where appropriate.
 - **Railway PostgreSQL** as the sole application database.
 - **Railway-hosted Better Auth** as the identity provider, with a same-site cookie/session integration where feasible.
-- **Drizzle ORM** (or another explicitly selected typed SQL migration layer) for versioned PostgreSQL schema and migrations. No AppDeploy data abstraction.
+- **Drizzle ORM** for typed server-side queries, with a guarded SQL migration runner. The runner requires `ALLOW_SCHEMA_MIGRATIONS=true`, verifies the Better Auth user ID column, uses an advisory lock, checks migration checksums, and wraps each migration in a transaction. No migration has been run.
 - **PostgreSQL constraints and indexes** for ownership, unique slugs, user identity links, and notification idempotency.
 - **Railway worker/cron service** for scheduled capsule opening, reminders, and retryable email/push delivery.
 - **Realtime** implemented using a Railway-compatible mechanism (for example, PostgreSQL-backed polling/SSE initially, or a dedicated WebSocket service). It must not depend on AppDeploy websockets.
@@ -76,7 +77,7 @@ The UI also includes tree customization, public/unlisted/private visibility, gif
 
 Initial schema design to be reviewed and migrated in additive stages:
 
-- `users`: canonical app profile keyed to Better Auth user ID; unique normalized email where appropriate.
+- `app_profiles`: canonical app profile keyed to Better Auth user ID; Better Auth remains the source of credentials and email identity.
 - `identity_links`: explicit legacy-to-new identity mapping with unique constraints and audit metadata; populated only from verified migration input.
 - `trees`: owner FK, slug unique, title, customization JSONB, visibility, gift settings, timestamps.
 - `gifts`: tree FK, sender FK, message, display-name policy, reveal timestamp, timestamps.
@@ -85,7 +86,8 @@ Initial schema design to be reviewed and migrated in additive stages:
 - `reports`: reporter FK, tree FK, reason, details, moderation status and audit timestamps.
 - `notification_subscriptions`: user FK, endpoint/device token, channel, enabled state, timestamps; credentials/tokens protected and access-controlled.
 - `future_self_capsules`: owner FK, encrypted/private payload, scheduled opening timestamp, state and timestamps.
-- `future_self_answers`: capsule FK, answer content and timestamps.
+- `future_self_prompts`: multiple encrypted questions/goals per capsule, ordered and owner-bound.
+- `future_self_answers`: encrypted answer revisions tied to the same owner and prompt.
 - `reminder_deliveries`: owner/capsule FK, channel, scheduled time, attempt count, status, provider response metadata with secrets excluded, and idempotency key.
 
 The exact schema and encryption approach must be implemented as versioned SQL migrations and reviewed before applying to production. Never store passwords in app tables; Better Auth owns credentials and sessions.
@@ -93,7 +95,7 @@ The exact schema and encryption approach must be implemented as versioned SQL mi
 ## Migration sequence and release gates
 
 1. Freeze risky changes to the legacy AppDeploy integration and keep current production data untouched.
-2. Create the Next.js App Router foundation on a dedicated branch, including Node version, strict TypeScript, lint/typecheck/build scripts, and a reproducible package lock.
+2. Complete and verify the Next.js App Router foundation on a dedicated branch, including Node version, strict TypeScript, lint/typecheck/build scripts, and a committed reproducible package lock.
 3. Add server-only PostgreSQL access, typed schema, initial migrations, and health checks. No production migration until backup/restore is verified.
 4. Replace auth integration with server-verified Better Auth sessions/JWTs. Validate issuer, audience, expiry, signing key rotation, trusted origins, CSRF, cookie flags, and account lifecycle.
 5. Port each API capability with ownership/visibility checks, schema validation, rate limits, and integration tests.
@@ -113,4 +115,4 @@ The exact schema and encryption approach must be implemented as versioned SQL mi
 
 ## Immediate next implementation slice
 
-Build the Next.js foundation on this branch, then implement and test the PostgreSQL schema and server-side auth boundary. Keep the existing Vite application available as a reference during the port; remove AppDeploy dependencies from the final runtime only after equivalent Railway routes and tests are in place.
+Finish CI verification for the Next.js foundation on this branch, then validate the PostgreSQL schema and implement the server-side auth boundary. Keep the existing Vite application available as a reference during the port; remove AppDeploy dependencies from the final runtime only after equivalent Railway routes and tests are in place.
