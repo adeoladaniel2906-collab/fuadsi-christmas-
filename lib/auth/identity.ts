@@ -2,6 +2,7 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { getAuthServiceBaseUrl } from "@/lib/auth/service-url";
 
 export type AuthIdentity = {
   id: string;
@@ -50,7 +51,7 @@ export async function getAuthIdentity(): Promise<AuthIdentity | null> {
   const cookie = getBetterAuthCookie((await headers()).get("cookie"));
   if (!cookie) return null;
 
-  const authServiceUrl = process.env.AUTH_SERVICE_URL;
+  const authServiceUrl = getAuthServiceBaseUrl();
   const issuer = process.env.AUTH_JWT_ISSUER;
   const audience = process.env.AUTH_JWT_AUDIENCE;
   if (!authServiceUrl || !issuer || !audience || !process.env.BETTER_AUTH_URL || issuer !== process.env.BETTER_AUTH_URL) {
