@@ -1,0 +1,30 @@
+export default function HomePage() {
+  return (
+    <main className="page-shell">
+      <header className="site-header">
+        <a className="wordmark" href="/" aria-label="Novara home">
+          novara<span aria-hidden="true">.</span>
+        </a>
+        <span className="header-note">A new chapter is taking shape</span>
+      </header>
+
+      <section className="intro" aria-labelledby="page-title">
+        <p className="eyebrow">INTRODUCING THE NEXT CHAPTER</p>
+        <h1 id="page-title">Meaningful moments.<br /><em>Made to last.</em></h1>
+        <p className="intro-copy">
+          Novara is being rebuilt on a safer, more reliable foundation.
+          We are preparing the experience before opening it to everyone.
+        </p>
+        <div className="status-line">
+          <span className="status-dot" />
+          <span>Platform foundation in progress</span>
+        </div>
+      </section>
+
+      <footer className="site-footer">
+        <span>Novara</span>
+        <span>Built with care. Opening soon.</span>
+      </footer>
+    </main>
+  );
+}
