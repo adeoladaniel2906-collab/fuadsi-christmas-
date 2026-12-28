@@ -1,0 +1,101 @@
+import "server-only";
+
+import { headers } from "next/headers";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+export type AuthIdentity = {
+  id: string;
+  email: string;
+  name: string | null;
+  emailVerified: boolean;
+};
+
+export class AuthProviderUnavailableError extends Error {
+  constructor() {
+    super("Authentication provider is unavailable.");
+    this.name = "AuthProviderUnavailableError";
+  }
+}
+
+let remoteJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+function getJwks() {
+  if (remoteJwks) return remoteJwks;
+
+  const jwksUrl = process.env.AUTH_JWKS_URL;
+  if (!jwksUrl) throw new AuthProviderUnavailableError();
+
+  const parsed = new URL(jwksUrl);
+  if (parsed.protocol !== "https:") throw new AuthProviderUnavailableError();
+
+  remoteJwks = createRemoteJWKSet(parsed, {
+    timeoutDuration: 5_000,
+    cooldownDuration: 30_000,
+    cacheMaxAge: 10 * 60_000,
+  });
+  return remoteJwks;
+}
+
+function getBetterAuthCookie(cookieHeader: string | null) {
+  if (!cookieHeader) return null;
+  const pair = cookieHeader.split(";").map((part) => part.trim()).find((part) => {
+    const name = part.slice(0, part.indexOf("="));
+    return name === "better-auth.session_token";
+  });
+  return pair ?? null;
+}
+
+export async function getAuthIdentity(): Promise<AuthIdentity | null> {
+  const cookie = getBetterAuthCookie((await headers()).get("cookie"));
+  if (!cookie) return null;
+
+  const authBaseUrl = process.env.BETTER_AUTH_URL;
+  const issuer = process.env.AUTH_JWT_ISSUER;
+  const audience = process.env.AUTH_JWT_AUDIENCE;
+  if (!authBaseUrl || !issuer || !audience || issuer !== authBaseUrl) {
+    throw new AuthProviderUnavailableError();
+  }
+
+  let tokenResponse: Response;
+  try {
+    tokenResponse = await fetch(new URL("/api/auth/token", authBaseUrl), {
+      headers: { Cookie: cookie },
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    throw new AuthProviderUnavailableError();
+  }
+
+  if (tokenResponse.status === 401 || tokenResponse.status === 403) return null;
+  if (!tokenResponse.ok) throw new AuthProviderUnavailableError();
+
+  let token: unknown;
+  try {
+    const body = await tokenResponse.json() as { token?: unknown };
+    token = body.token;
+  } catch {
+    throw new AuthProviderUnavailableError();
+  }
+  if (typeof token !== "string") throw new AuthProviderUnavailableError();
+
+  try {
+    const { payload } = await jwtVerify(token, getJwks(), {
+      issuer,
+      audience,
+      algorithms: ["RS256"],
+    });
+
+    if (typeof payload.sub !== "string" || typeof payload.email !== "string") return null;
+    return {
+      id: payload.sub,
+      email: payload.email,
+      name: typeof payload.name === "string" ? payload.name : null,
+      emailVerified: payload.emailVerified === true,
+    };
+  } catch {
+    // Invalid, expired, wrong-issuer, wrong-audience, or unverifiable JWTs fail closed.
+    return null;
+  }
+}
