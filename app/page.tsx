@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { OAuthReturnHandler } from "@/app/components/oauth-return-handler";
 
 export default function HomePage() {
@@ -5,9 +6,9 @@ export default function HomePage() {
     <main className="page-shell">
       <OAuthReturnHandler />
       <header className="site-header">
-        <a className="wordmark" href="/" aria-label="Novara home">
+        <Link className="wordmark" href="/" aria-label="Novara home">
           novara<span aria-hidden="true">.</span>
-        </a>
+        </Link>
         <span className="header-note">A new chapter is taking shape</span>
       </header>
 
