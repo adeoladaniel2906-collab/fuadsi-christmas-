@@ -133,7 +133,7 @@ const server = Bun.serve({
       return Response.json({ error: "Origin not allowed" }, { status: 403 });
     }
     if (url.pathname === "/health") {
-      return Response.json({ status: "ok", service: "winter-auth" }, { headers });
+      return Response.json({ status: "ok", service: "novara-auth" }, { headers });
     }
     if (url.pathname === "/providers") {
       return Response.json({ emailPassword: true, google: googleEnabled }, { headers });
