@@ -28,6 +28,8 @@ Set these as Railway variables, not in Git:
 | `AUTH_JWKS_URL` | Private JWKS endpoint, normally `AUTH_SERVICE_URL + /api/auth/jwks` |
 | `AUTH_JWT_ISSUER` | Must exactly equal `BETTER_AUTH_URL` |
 | `AUTH_JWT_AUDIENCE` | Must match the Better Auth JWT plugin; planned value `novara-api` |
+| `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED` | Keep `false` until Google credentials and callback are verified |
+| `NEXT_PUBLIC_PASSWORD_RESET_ENABLED` | Keep `false` until Resend delivery is verified |
 
 The web database pool requires `DATABASE_CA_CERT` and uses `rejectUnauthorized: true`. Do not replace it with `rejectUnauthorized: false`, and do not guess or copy a certificate from an unrelated service. Retrieve the CA from the actual Railway PostgreSQL SSL service and verify its fingerprint before configuring it.
 
@@ -45,7 +47,7 @@ When the Novara web origin is stable, update the auth service and web variables 
 - Preserve the existing `BETTER_AUTH_SECRET`, JWKS keys, PostgreSQL rows, and session/account records.
 - Set `DATABASE_CA_CERT` to the verified Postgres CA.
 - Google sign-in additionally requires configured `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and the registered callback URL `APP_ORIGIN/api/auth/callback/google`.
-- Password recovery requires a verified transactional email sender, `RESEND_API_KEY`, and `RESEND_FROM_EMAIL`. Do not enable the recovery UI until delivery is configured and tested.
+- Password recovery requires a verified transactional email sender, `RESEND_API_KEY`, and `RESEND_FROM_EMAIL`. Do not enable `NEXT_PUBLIC_PASSWORD_RESET_ENABLED` until delivery is configured and tested.
 
 The Next.js app proxies browser auth requests through the Novara origin to the auth service over Railway private networking. The JWT token endpoint is blocked from browser requests. The Next.js server fetches tokens and JWKS privately, then verifies RS256 signature, issuer, audience and expiry. Session cookies are Secure, HttpOnly and SameSite=Lax. The browser must never receive a session JWT or opaque bearer token.
 
