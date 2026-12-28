@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GoogleSignInButton } from "@/app/components/google-sign-in-button";
 import { useState, type FormEvent } from "react";
 
 export function SignInForm() {
@@ -57,6 +58,12 @@ export function SignInForm() {
       <button className="auth-button" type="submit" disabled={loading}>
         {loading ? "Signing in…" : "Sign in"}
       </button>
+      {process.env.NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED === "true" ? (
+        <>
+          <div className="auth-divider"><span>or</span></div>
+          <GoogleSignInButton />
+        </>
+      ) : null}
     </form>
   );
 }
