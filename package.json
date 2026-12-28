@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "cap:sync": "cap sync",
     "cap:android": "cap open android",
-    "cap:ios": "cap open ios"
+    "cap:ios": "cap open ios",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
@@ -30,7 +32,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "server-only": "0.0.1",
-    "three": "^0.182.0"
+    "three": "^0.182.0",
+    "drizzle-orm": "^0.44.7"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
@@ -43,6 +46,7 @@
     "eslint-config-next": "16.5.2",
     "postcss": "^8.4.0",
     "tailwindcss": "^3.4.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "drizzle-kit": "^0.31.8"
   }
 }
