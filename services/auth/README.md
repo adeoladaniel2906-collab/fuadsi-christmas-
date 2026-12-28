@@ -13,6 +13,8 @@ This source is the repository-managed version of the existing Railway Bun/Better
 - `AUTH_JWT_ISSUER`: must exactly equal `BETTER_AUTH_URL`.
 - `AUTH_JWT_AUDIENCE`: stable API audience shared with the Next.js server verifier (planned value: `novara-api`).
 - Optional Google OAuth variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+- Password recovery delivery: `RESEND_API_KEY`, `RESEND_FROM_EMAIL`. Keep the web build flag `NEXT_PUBLIC_PASSWORD_RESET_ENABLED=false` until the sender domain is verified and reset delivery is tested.
+- Public web build flags: `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED` is true only after Google credentials and callback registration are verified.
 
 ## Security requirements
 
@@ -22,7 +24,8 @@ This source is the repository-managed version of the existing Railway Bun/Better
 - The one-time OAuth handoff code is short-lived and single-use. Do not return long-lived session credentials in redirect URLs.
 - Only the exact `APP_ORIGIN` is trusted for browser CORS and Better Auth origins. The browser uses `/api/auth/*` on the Novara origin; Next.js forwards these requests privately to the auth service. This avoids third-party-cookie failures and keeps the auth service off the browser-facing request path. The Next.js server also fetches the token endpoint and JWKS directly over the private Railway network.
 - The database TLS connection requires a trusted CA and `rejectUnauthorized: true`. Railway's private WireGuard network is not a reason to disable certificate validation. Session cookies are HttpOnly, Secure and SameSite=Lax; the OAuth callback is a top-level GET through the same Novara origin.
-- The Better Auth JWT plugin does not emit `set-auth-jwt`; the browser-facing proxy strips both `set-auth-jwt` and `set-auth-token` headers and blocks `/api/auth/token`. The token endpoint is called only by the Next.js server over the private network.
+- The Better Auth JWT plugin does not emit `set-auth-jwt`; the browser-facing proxy strips both `set-auth-jwt` and `set-auth-token` headers and blocks `/api/auth/token`, including encoded path variants. The token endpoint is called only by the Next.js server over the private network.
+- Password reset requests use generic responses to avoid account enumeration. The Resend sender must be verified and delivery tested before enabling the recovery UI. Current email verification is disabled for initial integration testing; verified-email enforcement must be enabled before public customer launch.
 - JWT validation in the Next.js server must check signature, `iss`, `aud`, expiry and accepted algorithms. Never trust decoded JWT claims without signature verification. The bearer plugin is intentionally not enabled.
 
 ## Cutover gate
