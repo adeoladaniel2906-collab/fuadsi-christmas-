@@ -28,10 +28,10 @@ The new foundation currently includes:
 - Basic security response headers.
 - Same-origin Better Auth proxy to a private Railway auth service.
 - Server-side JWT verification using RS256 JWKS, issuer, audience and expiry checks; browser access to the token endpoint is blocked.
-- Sign-up, sign-in and account screens wired to the auth proxy.
+- Sign-up, sign-in, account, password-reset and optional Google sign-in screens wired to the auth proxy. Password recovery and Google sign-in remain disabled until provider credentials and callback settings are verified.
 - An environment-variable template and Railway deployment configuration.
 
-**This is not yet a production-ready public release.** Registration and sign-in screens exist, but live authentication cutover and end-to-end tests remain incomplete. Password recovery still needs a verified email provider. Authorization for the full product, data migration, the feature port, and production deployment verification remain incomplete.
+**This is not yet a production-ready public release.** Registration, sign-in, account, and password recovery screens exist, but live authentication cutover and end-to-end tests remain incomplete. Password recovery is gated until a verified Resend sender is configured; Google sign-in is gated until OAuth credentials and callback registration are verified. Email verification is not yet enabled. Authorization for the full product, data migration, the feature port, and production deployment verification remain incomplete.
 
 ## Customer data preservation
 
