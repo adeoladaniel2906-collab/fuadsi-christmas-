@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const SENSITIVE_AUTH_HEADERS = new Set(["set-auth-token", "set-auth-jwt"]);
 const HOP_BY_HOP_HEADERS = new Set([
   "connection",
   "content-length",
@@ -22,6 +23,12 @@ async function proxyAuthRequest(request: NextRequest) {
   const appOrigin = process.env.APP_ORIGIN;
   if (!authServiceUrl || !appOrigin) {
     return NextResponse.json({ error: "Authentication is not configured." }, { status: 503 });
+  }
+
+  // JWT issuance is server-to-server only. The browser must never receive the
+  // session JWT or opaque bearer token through this proxy.
+  if (request.nextUrl.pathname === "/api/auth/token") {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
   const requestOrigin = request.headers.get("origin");
@@ -47,7 +54,11 @@ async function proxyAuthRequest(request: NextRequest) {
 
     const responseHeaders = new Headers();
     upstream.headers.forEach((value, name) => {
-      if (!HOP_BY_HOP_HEADERS.has(name.toLowerCase()) && name.toLowerCase() !== "set-cookie") {
+      if (
+        !HOP_BY_HOP_HEADERS.has(name.toLowerCase()) &&
+        !SENSITIVE_AUTH_HEADERS.has(name.toLowerCase()) &&
+        name.toLowerCase() !== "set-cookie"
+      ) {
         responseHeaders.set(name, value);
       }
     });
