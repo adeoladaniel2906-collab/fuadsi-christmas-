@@ -30,11 +30,11 @@ async function proxyAuthRequest(request: NextRequest) {
   // session JWT or opaque bearer token through this proxy.
   let normalizedPath: string;
   try {
-    normalizedPath = decodeURIComponent(request.nextUrl.pathname).replace(/\/+$/, "").toLowerCase();
+    normalizedPath = decodeURIComponent(request.nextUrl.pathname).split("/").filter(Boolean).join("/").toLowerCase();
   } catch {
     return NextResponse.json({ error: "Invalid path." }, { status: 400 });
   }
-  if (normalizedPath === "/api/auth/token") {
+  if (normalizedPath === "api/auth/token") {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
