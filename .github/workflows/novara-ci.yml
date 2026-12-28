@@ -34,10 +34,11 @@ jobs:
 
       - name: Generate and commit npm lockfile
         run: |
+          rm -f package-lock.json
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          npm audit fix --ignore-scripts --no-fund
           if [ -f package-lock.json ]; then
-            git add package-lock.json
+            git add package-lock.json package.json
             if ! git diff --cached --quiet; then
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
