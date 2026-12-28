@@ -5,15 +5,20 @@ import { Pool } from "pg@8.16.3";
 
 const appOrigin = Bun.env.APP_ORIGIN!;
 const baseURL = Bun.env.BETTER_AUTH_URL!;
+const authServiceUrl = Bun.env.AUTH_SERVICE_URL!;
 const jwtIssuer = Bun.env.AUTH_JWT_ISSUER!;
 const jwtAudience = Bun.env.AUTH_JWT_AUDIENCE!;
 const databaseCaCert = Bun.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n");
 
-if (!appOrigin || !baseURL || !jwtIssuer || !jwtAudience || !databaseCaCert ||
+if (!appOrigin || !baseURL || !authServiceUrl || !jwtIssuer || !jwtAudience || !databaseCaCert ||
     !Bun.env.BETTER_AUTH_SECRET || !Bun.env.DATABASE_URL) {
   throw new Error("Novara auth is missing a required production environment variable.");
 }
 const parsedAppOrigin = new URL(appOrigin);
+const parsedAuthServiceUrl = new URL(authServiceUrl);
+if (Bun.env.NODE_ENV === "production" && (parsedAuthServiceUrl.protocol !== "http:" || !parsedAuthServiceUrl.hostname.endsWith(".railway.internal"))) {
+  throw new Error("AUTH_SERVICE_URL must use the private Railway service domain in production.");
+}
 for (const value of [baseURL, jwtIssuer]) {
   const parsed = new URL(value);
   if (parsed.protocol !== "https:") throw new Error("Novara auth URLs must use HTTPS.");
@@ -154,7 +159,7 @@ const server = Bun.serve({
         const current = await auth.api.getSession({ headers: request.headers });
         const sessionToken = current?.session?.token;
         if (!sessionToken) return Response.redirect(appOrigin + "/?auth_error=session", 303);
-        const tokenResponse = await fetch(baseURL + "/api/auth/token", {
+        const tokenResponse = await fetch(new URL("/api/auth/token", authServiceUrl), {
           headers: { cookie: request.headers.get("cookie") || "" },
         });
         if (!tokenResponse.ok) return Response.redirect(appOrigin + "/?auth_error=token", 303);
