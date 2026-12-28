@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   },
   description: "A place to make meaningful moments last.",
   applicationName: "Novara",
+  robots: {
+    index: false,
+    follow: false,
+  },
   appleWebApp: {
     capable: true,
     title: "Novara",
