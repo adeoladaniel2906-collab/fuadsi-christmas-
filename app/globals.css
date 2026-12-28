@@ -273,3 +273,24 @@ h1 em {
   .auth-page { padding: 22px 18px; }
   .auth-card { padding: 27px 22px; }
 }
+
+.auth-password-row {
+  display: grid;
+  gap: 8px;
+}
+.auth-password-row > a {
+  justify-self: end;
+  color: var(--muted);
+  font-size: 11px;
+  text-decoration: none;
+}
+.auth-password-row > a:hover { color: var(--accent); }
+.auth-success {
+  margin: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.6;
+}
