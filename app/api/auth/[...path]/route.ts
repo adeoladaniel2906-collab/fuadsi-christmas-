@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAuthServiceBaseUrl } from "@/lib/auth/service-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 
 async function proxyAuthRequest(request: NextRequest) {
-  const authServiceUrl = process.env.AUTH_SERVICE_URL;
+  const authServiceUrl = getAuthServiceBaseUrl();
   const appOrigin = process.env.APP_ORIGIN;
   if (!authServiceUrl || !appOrigin) {
     return NextResponse.json({ error: "Authentication is not configured." }, { status: 503 });
