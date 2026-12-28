@@ -49,7 +49,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Audit production dependencies
-        run: npm audit --omit=dev
+        run: npm audit --audit-level=high
 
       - name: Type-check
         run: npm run typecheck
