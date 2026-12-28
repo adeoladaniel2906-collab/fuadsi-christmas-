@@ -57,10 +57,14 @@ export async function getAuthIdentity(): Promise<AuthIdentity | null> {
     throw new AuthProviderUnavailableError();
   }
 
+  const tokenHeaders = new Headers({ Cookie: cookie });
+  const clientIp = (await headers()).get("x-real-ip");
+  if (clientIp) tokenHeaders.set("x-real-ip", clientIp);
+
   let tokenResponse: Response;
   try {
     tokenResponse = await fetch(new URL("/api/auth/token", authServiceUrl), {
-      headers: { Cookie: cookie },
+      headers: tokenHeaders,
       cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.timeout(5_000),
