@@ -1,36 +1,57 @@
-# FUADSI Winter
+# Novara
 
-A Christmas tree and gift-sharing experience for the FUADSI community.
+Novara is the next-generation product replacing the former FUADSI Winter experience. It is being rebuilt as a general-audience product, not a school-only application.
 
-## Live app
-https://fuadsi-winter-2tpoa1.v2.appdeploy.ai/
+## Product direction
 
-## Product features
-- Individual student-owned 3D Christmas trees with saved personalisation.
-- Procedural evergreen tree model, ornaments, lights, star topper, gifts and exploded-layer inspection.
-- Campus tree discovery and student/tree search.
-- Gift messages with a server-enforced reveal schedule.
-- Durable in-app notifications, realtime inbox updates and opt-in web push.
-- Tree visibility: public, unlisted and private.
-- Gift controls: accept/disable gifts, hide sender names, show/hide the gift wall.
-- Student-submitted tree reports saved for moderation review.
-- Campus event listing and community event creation/removal by the event creator.
-- Responsive interface and reduced mobile 3D rendering load.
+The initial experience includes personal 3D trees, shared gifts and messages, discovery, events, notifications, and the planned **Speak to your future self** feature. The long-term brand is Novara. Final visual identity and logo are intentionally pending the design direction supplied by the product owner.
 
-## Architecture
-AppDeploy remains the managed authentication, API and database provider. Railway is not used as the backend. The user-facing brand is FUADSI Winter; infrastructure names are not part of the product UI.
+## Target architecture
 
-## Native mobile shells
-Capacitor scaffolding is included for Android (Kotlin) and iOS (Swift). The native shells load the current hosted frontend and keep AppDeploy as the backend.
+- Next.js App Router and TypeScript.
+- Railway as the hosting and application platform.
+- Railway PostgreSQL as the application database.
+- Railway-hosted Better Auth for account identity and sessions.
+- Server-side authorization and database access.
+- Railway worker/cron for scheduled reminders and future-self capsule opening.
+- Capacitor Android/iOS shells after the hosted application is stable.
 
-Native push is **not production-ready** until Firebase Cloud Messaging credentials for Android and APNs credentials for iOS are configured, a native token registration path is connected to the delivery provider, and physical-device background/terminated-state tests pass. Do not commit `google-services.json`, APNs keys, signing certificates or secrets.
+## Current migration status
 
-See [native/README.md](native/README.md) for setup steps.
+The repository still contains the original Vite/React application and AppDeploy-dependent backend as a reference during the port. The new Next.js foundation is being introduced on a separate migration branch.
 
-## Release checks still required
-- Exercise public, unlisted and private tree access with separate student accounts.
-- Verify gift permissions, anonymous sender display and hidden gift-wall behavior.
-- Test event creation and creator-only removal across accounts.
-- Test push delivery on Android and iOS physical devices with the required credentials.
-- Generate signed Android and iOS release builds and test app lifecycle behavior.
-a new feature is coming about speak to your future self you ask your future self a question and the app reminds you the following year which is  2028 you see those questions and you answer yourself whether you have fulfilled your goals 
+The new foundation currently includes:
+- Next.js App Router entry point and Novara metadata.
+- Node.js 22.12+ runtime requirement.
+- Standalone Railway deployment output.
+- Server-only PostgreSQL pool and a database health endpoint.
+- Basic security response headers.
+- An environment-variable template and Railway deployment notes.
+
+**This is not yet a production-ready public release.** Registration, login, password recovery, authorization, data migration, the full feature port, and production deployment verification remain incomplete.
+
+## Customer data preservation
+
+No legacy customer records have been deleted or overwritten. No customer data has been declared migrated. A verified export and reconciliation process is required before identity linking or production cutover. The existing Railway Better Auth records must also be preserved.
+
+## Local development
+
+Requirements: Node.js 22.12+ and npm.
+
+```bash
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+The app starts on port 3000. The `/api/health` endpoint reports whether the web process can connect to PostgreSQL.
+
+## Railway deployment
+
+See [RAILWAY.md](./RAILWAY.md). Configure `DATABASE_URL` using a Railway service reference. Never expose database or auth secrets through `NEXT_PUBLIC_*` variables.
+
+Do not point the public domain at this application until the dependency lockfile, build checks, database migrations, account flows, security tests, and customer-data reconciliation have passed.
+
+## Existing feature inventory
+
+The original application contains personal 3D trees and customization, tree discovery and privacy settings, gift sending and scheduled reveal, notifications, event creation, moderation reports, and mobile shell scaffolding. These are being ported with equivalent or stronger ownership and privacy controls. The previous fixed gift opening date is being replaced with configurable campaign/event timing.
