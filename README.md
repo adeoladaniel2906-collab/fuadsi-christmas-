@@ -1,6 +1,6 @@
 # Novara
 
-Novara is the next-generation product replacing the former FUADSI Winter experience. It is being rebuilt as a general-audience product, not a school-only application.
+Novara is a general-audience digital product built around shared experiences, meaningful moments, and personal milestones.
 
 ## Product direction
 
