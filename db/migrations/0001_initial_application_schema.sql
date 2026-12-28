@@ -2,8 +2,7 @@
 -- Draft only. Review against the live Better Auth schema and take a verified backup
 -- before applying to any persistent environment. This migration is additive.
 -- App tables never store passwords or Better Auth session secrets.
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- PostgreSQL 18 provides gen_random_uuid() natively; no extension is required.
 
 CREATE TABLE IF NOT EXISTS app_profiles (
   user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
