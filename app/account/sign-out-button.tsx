@@ -4,28 +4,38 @@ import { useState } from "react";
 
 export function SignOutButton() {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   async function signOut() {
     if (loading) return;
     setLoading(true);
+    setError("");
     try {
-      await fetch("/api/auth/sign-out", {
+      const response = await fetch("/api/auth/sign-out", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: "{}",
         cache: "no-store",
       });
-    } catch {
-      // Clear the local view even if the auth service is temporarily unavailable.
-    } finally {
+      if (!response.ok) {
+        setError("We could not sign you out. Please try again.");
+        return;
+      }
       window.location.replace("/");
+    } catch {
+      setError("Sign-out is temporarily unavailable. Please try again.");
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <button className="auth-button auth-button-secondary" type="button" onClick={signOut} disabled={loading}>
-      {loading ? "Signing out…" : "Sign out"}
-    </button>
+    <div className="auth-form">
+      <button className="auth-button auth-button-secondary" type="button" onClick={signOut} disabled={loading}>
+        {loading ? "Signing out…" : "Sign out"}
+      </button>
+      {error ? <p className="auth-error" role="alert">{error}</p> : null}
+    </div>
   );
 }
