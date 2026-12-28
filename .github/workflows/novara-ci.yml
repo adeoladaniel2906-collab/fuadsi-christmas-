@@ -27,24 +27,39 @@ jobs:
         with:
           node-version: 22.13.0
 
-      - name: Refresh branch before lock generation
+      - name: Generate, audit and commit npm lockfile
+        shell: bash
         run: |
-          git fetch origin "+refs/heads/${GITHUB_REF_NAME}:refs/remotes/origin/${GITHUB_REF_NAME}"
-          git reset --hard "origin/${GITHUB_REF_NAME}"
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Generate and commit npm lockfile
-        run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          npm audit fix --ignore-scripts --no-fund
-          if [ -f package-lock.json ]; then
+          pushed=false
+          for attempt in 1 2 3; do
+            git fetch origin "+refs/heads/${GITHUB_REF_NAME}:refs/remotes/origin/${GITHUB_REF_NAME}"
+            git reset --hard "origin/${GITHUB_REF_NAME}"
+            rm -f package-lock.json
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            npm audit fix --ignore-scripts --no-fund
             git add package-lock.json package.json
-            if ! git diff --cached --quiet; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git commit -m "build: generate reproducible npm lockfile"
-              git push origin "HEAD:${GITHUB_REF_NAME}"
+
+            if git diff --cached --quiet; then
+              pushed=true
+              break
             fi
+
+            git commit -m "build: generate audited reproducible npm lockfile"
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              pushed=true
+              break
+            fi
+
+            echo "Branch advanced during lockfile commit; retrying against latest branch."
+          done
+
+          if [ "$pushed" != "true" ]; then
+            echo "Could not commit the lockfile after three attempts."
+            exit 1
           fi
 
       - name: Install locked dependencies
