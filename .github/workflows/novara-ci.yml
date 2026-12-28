@@ -1,0 +1,93 @@
+name: Novara CI
+
+on:
+  push:
+    branches:
+      - chore/nextjs-railway-migration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novara-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: novara_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d novara_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22.13.0
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit all dependencies
+        run: npm audit --audit-level=high
+
+      - name: Verify Capacitor CLI after patched tar override
+        run: npx cap --version
+
+      - name: Set up Bun for the Railway auth service
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.6
+
+      - name: Build Railway auth service
+        run: bun build services/auth/index.ts --target=bun --external better-auth@1.7.32 --external better-auth/plugins@1.7.32 --external pg@8.16.3 --outdir /tmp/novara-auth-build
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Validate migration and build script syntax
+        run: |
+          npm run check:migrations
+          node --check scripts/copy-standalone-assets.mjs
+          node --check scripts/prepare-migration-test.mjs
+          node --check scripts/assert-migration-test.mjs
+
+      - name: Prepare ephemeral PostgreSQL schema
+        run: npm run db:test:prepare
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/novara_test
+
+      - name: Apply migrations twice to verify idempotency
+        run: |
+          ALLOW_SCHEMA_MIGRATIONS=true npm run db:migrate
+          ALLOW_SCHEMA_MIGRATIONS=true npm run db:migrate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/novara_test
+
+      - name: Verify schema encryption and ownership constraints
+        run: npm run db:test:assert
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/novara_test
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build production application
+        run: npm run build
