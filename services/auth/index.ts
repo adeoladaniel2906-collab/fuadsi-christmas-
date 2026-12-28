@@ -1,6 +1,5 @@
 import { betterAuth } from "better-auth@1.7.32";
 import { bearer, jwt } from "better-auth/plugins@1.7.32";
-import { getMigrations } from "better-auth/db/migration@1.7.32";
 import { Pool } from "pg@8.16.3";
 
 const appOrigin = Bun.env.APP_ORIGIN!;
@@ -106,20 +105,25 @@ const auth = betterAuth({
 });
 
 const ready = (async () => {
-  const migration = await getMigrations(auth.options);
-  await migration.runMigrations();
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS winter_oauth_handoffs (
-      code text PRIMARY KEY,
-      session_token text NOT NULL,
-      access_token text NOT NULL,
-      expires_at timestamptz NOT NULL
-    )
-  `);
-  console.log("Novara auth database is ready");
+  // Read-only schema gate: the live auth schema must already exist.
+  // Do not run Better Auth migrations automatically during the cutover.
+  const requiredTables = ["user", "session", "account", "verification", "jwks", "winter_oauth_handoffs"];
+  const result = await pool.query(
+    `SELECT table_name
+       FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name = ANY($1::text[])`,
+    [requiredTables],
+  );
+  const existingTables = new Set(result.rows.map((row: { table_name: string }) => row.table_name));
+  const missingTables = requiredTables.filter((table) => !existingTables.has(table));
+  if (missingTables.length) {
+    throw new Error(`Required existing auth tables are missing: ${missingTables.join(", ")}`);
+  }
+  await pool.query("SELECT 1");
+  console.log("Novara auth database schema verified (read-only)");
 })();
-
-ready.catch(error => console.error("Novara auth database initialization failed", error));
+ready.catch(error => console.error("Novara auth database initialization failed", error instanceof Error ? error.name : "UnknownError"));
 
 const allowedHeaders = "Content-Type, Authorization, X-Requested-With";
 const allowedMethods = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
