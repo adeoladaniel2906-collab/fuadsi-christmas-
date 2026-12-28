@@ -35,6 +35,7 @@ jobs:
       - name: Generate and commit npm lockfile
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
           if [ -f package-lock.json ]; then
             git add package-lock.json
             if ! git diff --cached --quiet; then
