@@ -117,25 +117,48 @@ CREATE TABLE IF NOT EXISTS future_self_capsules (
   opened_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (opened_at IS NULL OR opened_at >= opens_at)
+  CHECK (opened_at IS NULL OR opened_at >= opens_at),
+  UNIQUE (id, owner_id)
 );
 CREATE INDEX IF NOT EXISTS future_self_due_idx ON future_self_capsules(opens_at) WHERE opened_at IS NULL;
 CREATE INDEX IF NOT EXISTS future_self_owner_idx ON future_self_capsules(owner_id, opens_at DESC);
 
+CREATE TABLE IF NOT EXISTS future_self_prompts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  capsule_id uuid NOT NULL,
+  owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  prompt_type text NOT NULL CHECK (prompt_type IN ('question', 'goal')),
+  prompt_ciphertext bytea NOT NULL,
+  encryption_key_version integer NOT NULL CHECK (encryption_key_version > 0),
+  sort_order integer NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, capsule_id, owner_id),
+  FOREIGN KEY (capsule_id, owner_id)
+    REFERENCES future_self_capsules(id, owner_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS future_self_prompts_order_idx
+  ON future_self_prompts(capsule_id, sort_order);
+
 CREATE TABLE IF NOT EXISTS future_self_answers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  capsule_id uuid NOT NULL REFERENCES future_self_capsules(id) ON DELETE CASCADE,
+  capsule_id uuid NOT NULL,
+  prompt_id uuid NOT NULL,
   owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
   answer_ciphertext bytea NOT NULL,
   encryption_key_version integer NOT NULL CHECK (encryption_key_version > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (capsule_id, owner_id)
+  UNIQUE (prompt_id, owner_id, revision),
+  FOREIGN KEY (prompt_id, capsule_id, owner_id)
+    REFERENCES future_self_prompts(id, capsule_id, owner_id) ON DELETE CASCADE
 );
+CREATE INDEX IF NOT EXISTS future_self_answers_capsule_idx
+  ON future_self_answers(capsule_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS reminder_deliveries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-  capsule_id uuid NOT NULL REFERENCES future_self_capsules(id) ON DELETE CASCADE,
+  capsule_id uuid NOT NULL,
   channel text NOT NULL CHECK (channel IN ('in_app', 'email', 'web_push', 'android_push', 'ios_push')),
   scheduled_for timestamptz NOT NULL,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'sent', 'failed', 'cancelled')),
@@ -146,7 +169,9 @@ CREATE TABLE IF NOT EXISTS reminder_deliveries (
   idempotency_key text NOT NULL UNIQUE,
   sent_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (capsule_id, owner_id)
+    REFERENCES future_self_capsules(id, owner_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS reminder_due_idx ON reminder_deliveries(next_attempt_at, scheduled_for) WHERE status IN ('pending', 'failed');
 CREATE INDEX IF NOT EXISTS reminder_owner_idx ON reminder_deliveries(owner_id, scheduled_for DESC);
