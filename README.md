@@ -15,6 +15,8 @@ AppDeploy is a legacy platform and must not be used for new development, hosting
 
 > **Migration status:** The repository is being migrated. The current frontend and backend source still contain legacy AppDeploy imports and API calls, so this README does not claim that the Railway migration is complete or that the current web service is production-ready. Railway's web build has not yet passed. Do not direct users to a production URL until the migration and release checks below pass.
 
+> **Authentication blocker:** The Railway-hosted Better Auth service also still contains a hard-coded legacy AppDeploy frontend origin and JWT audience. Those values must be replaced with the verified Railway application origin and audience as part of the auth cutover. They have deliberately not been changed in production because doing so before the frontend is ready would break the current sign-in flow.
+
 ## Product features
 
 - Individual student-owned 3D Christmas trees with saved personalisation.
