@@ -6,6 +6,7 @@ export function OAuthReturnHandler() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     const url = new URL(window.location.href);
     const code = url.searchParams.get("auth_code");
     const authError = url.searchParams.get("auth_error");
@@ -13,8 +14,12 @@ export function OAuthReturnHandler() {
     if (authError) {
       url.searchParams.delete("auth_error");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-      setError("Sign-in could not be completed. Please try again.");
-      return;
+      queueMicrotask(() => {
+        if (!cancelled) setError("Sign-in could not be completed. Please try again.");
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (!code) return;
@@ -23,7 +28,6 @@ export function OAuthReturnHandler() {
     url.searchParams.delete("auth_code");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
 
-    let cancelled = false;
     void fetch("/api/oauth/exchange", {
       method: "POST",
       credentials: "same-origin",
