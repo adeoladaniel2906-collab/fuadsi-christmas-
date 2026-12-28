@@ -16,6 +16,8 @@ export function SignOutButton() {
         body: "{}",
         cache: "no-store",
       });
+    } catch {
+      // Clear the local view even if the auth service is temporarily unavailable.
     } finally {
       window.location.replace("/");
     }
