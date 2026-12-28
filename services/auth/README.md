@@ -22,7 +22,8 @@ This source is the repository-managed version of the existing Railway Bun/Better
 - The one-time OAuth handoff code is short-lived and single-use. Do not return long-lived session credentials in redirect URLs.
 - Only the exact `APP_ORIGIN` is trusted for browser CORS and Better Auth origins. The browser uses `/api/auth/*` on the Novara origin; Next.js forwards these requests privately to the auth service. This avoids third-party-cookie failures and keeps the auth service off the browser-facing request path. The Next.js server also fetches the token endpoint and JWKS directly over the private Railway network.
 - The database TLS connection requires a trusted CA and `rejectUnauthorized: true`. Railway's private WireGuard network is not a reason to disable certificate validation. Session cookies are HttpOnly, Secure and SameSite=Lax; the OAuth callback is a top-level GET through the same Novara origin.
-- JWT validation in the Next.js server must check signature, `iss`, `aud`, expiry and accepted algorithms. Never trust decoded JWT claims without signature verification.
+- The Better Auth JWT plugin does not emit `set-auth-jwt`; the browser-facing proxy strips both `set-auth-jwt` and `set-auth-token` headers and blocks `/api/auth/token`. The token endpoint is called only by the Next.js server over the private network.
+- JWT validation in the Next.js server must check signature, `iss`, `aud`, expiry and accepted algorithms. Never trust decoded JWT claims without signature verification. The bearer plugin is intentionally not enabled.
 
 ## Cutover gate
 
