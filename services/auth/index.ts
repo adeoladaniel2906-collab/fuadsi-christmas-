@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth@1.7.32";
-import { bearer, jwt } from "better-auth/plugins@1.7.32";
+import { jwt } from "better-auth/plugins@1.7.32";
 import { Pool } from "pg@8.16.3";
 
 const appOrigin = Bun.env.APP_ORIGIN!;
@@ -88,8 +88,8 @@ const auth = betterAuth({
     },
   },
   plugins: [
-    bearer(),
     jwt({
+      disableSettingJwtHeader: true,
       jwks: { keyPairConfig: { alg: "RS256", modulusLength: 3072 } },
       jwt: {
         issuer: jwtIssuer,
