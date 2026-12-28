@@ -16,7 +16,6 @@
     "cap:sync": "cap sync",
     "cap:android": "cap open android",
     "cap:ios": "cap open ios",
-    "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
     "check:migrations": "node --check scripts/migrate.mjs"
   },
