@@ -41,7 +41,7 @@ function getBetterAuthCookie(cookieHeader: string | null) {
   if (!cookieHeader) return null;
   const pair = cookieHeader.split(";").map((part) => part.trim()).find((part) => {
     const name = part.slice(0, part.indexOf("="));
-    return name === "better-auth.session_token";
+    return name === "__Secure-better-auth.session_token" || name === "better-auth.session_token";
   });
   return pair ?? null;
 }
