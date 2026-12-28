@@ -2,7 +2,6 @@
 -- Draft only. Review against the live Better Auth schema and take a verified backup
 -- before applying to any persistent environment. This migration is additive.
 -- App tables never store passwords or Better Auth session secrets.
--- PostgreSQL 18 provides gen_random_uuid() natively; no extension is required.
 
 CREATE TABLE IF NOT EXISTS app_profiles (
   user_id text PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
@@ -97,28 +96,30 @@ CREATE TABLE IF NOT EXISTS notification_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   channel text NOT NULL CHECK (channel IN ('web_push', 'android_push', 'ios_push', 'email')),
-  endpoint_or_token text NOT NULL,
-  key_material jsonb,
+  endpoint_hash text NOT NULL,
+  endpoint_ciphertext bytea NOT NULL,
+  key_material_ciphertext bytea,
+  encryption_key_version integer NOT NULL CHECK (encryption_key_version > 0),
   enabled boolean NOT NULL DEFAULT true,
   last_success_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (channel, endpoint_or_token)
+  UNIQUE (channel, endpoint_hash)
 );
 CREATE INDEX IF NOT EXISTS notification_subscriptions_user_idx ON notification_subscriptions(user_id) WHERE enabled = true;
 
 CREATE TABLE IF NOT EXISTS future_self_capsules (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-  title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+  title_ciphertext bytea NOT NULL,
   payload_ciphertext bytea NOT NULL,
   encryption_key_version integer NOT NULL CHECK (encryption_key_version > 0),
   opens_at timestamptz NOT NULL,
   opened_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (opened_at IS NULL OR opened_at >= opens_at),
-  UNIQUE (id, owner_id)
+  UNIQUE (id, owner_id),
+  CHECK (opened_at IS NULL OR opened_at >= opens_at)
 );
 CREATE INDEX IF NOT EXISTS future_self_due_idx ON future_self_capsules(opens_at) WHERE opened_at IS NULL;
 CREATE INDEX IF NOT EXISTS future_self_owner_idx ON future_self_capsules(owner_id, opens_at DESC);
@@ -126,38 +127,35 @@ CREATE INDEX IF NOT EXISTS future_self_owner_idx ON future_self_capsules(owner_i
 CREATE TABLE IF NOT EXISTS future_self_prompts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   capsule_id uuid NOT NULL,
-  owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-  prompt_type text NOT NULL CHECK (prompt_type IN ('question', 'goal')),
+  owner_id text NOT NULL,
+  prompt_type text NOT NULL DEFAULT 'question' CHECK (prompt_type IN ('question', 'goal')),
+  position integer NOT NULL DEFAULT 0 CHECK (position >= 0),
   prompt_ciphertext bytea NOT NULL,
   encryption_key_version integer NOT NULL CHECK (encryption_key_version > 0),
-  sort_order integer NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (id, capsule_id, owner_id),
+  UNIQUE (capsule_id, owner_id, position),
   FOREIGN KEY (capsule_id, owner_id)
     REFERENCES future_self_capsules(id, owner_id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS future_self_prompts_order_idx
-  ON future_self_prompts(capsule_id, sort_order);
+CREATE INDEX IF NOT EXISTS future_self_prompts_order_idx ON future_self_prompts(capsule_id, position);
 
 CREATE TABLE IF NOT EXISTS future_self_answers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  capsule_id uuid NOT NULL,
   prompt_id uuid NOT NULL,
-  owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
-  revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
+  capsule_id uuid NOT NULL,
+  owner_id text NOT NULL,
   answer_ciphertext bytea NOT NULL,
   encryption_key_version integer NOT NULL CHECK (encryption_key_version > 0),
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (prompt_id, owner_id, revision),
+  UNIQUE (prompt_id, owner_id),
   FOREIGN KEY (prompt_id, capsule_id, owner_id)
     REFERENCES future_self_prompts(id, capsule_id, owner_id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS future_self_answers_capsule_idx
-  ON future_self_answers(capsule_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS reminder_deliveries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  owner_id text NOT NULL,
   capsule_id uuid NOT NULL,
   channel text NOT NULL CHECK (channel IN ('in_app', 'email', 'web_push', 'android_push', 'ios_push')),
   scheduled_for timestamptz NOT NULL,
