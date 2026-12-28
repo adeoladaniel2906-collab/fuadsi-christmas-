@@ -1,6 +1,9 @@
+import { OAuthReturnHandler } from "@/app/components/oauth-return-handler";
+
 export default function HomePage() {
   return (
     <main className="page-shell">
+      <OAuthReturnHandler />
       <header className="site-header">
         <a className="wordmark" href="/" aria-label="Novara home">
           novara<span aria-hidden="true">.</span>
