@@ -27,7 +27,13 @@ async function proxyAuthRequest(request: NextRequest) {
 
   // JWT issuance is server-to-server only. The browser must never receive the
   // session JWT or opaque bearer token through this proxy.
-  if (request.nextUrl.pathname.replace(/\/+$/, "") === "/api/auth/token") {
+  let normalizedPath: string;
+  try {
+    normalizedPath = decodeURIComponent(request.nextUrl.pathname).replace(/\/+$/, "").toLowerCase();
+  } catch {
+    return NextResponse.json({ error: "Invalid path." }, { status: 400 });
+  }
+  if (normalizedPath === "/api/auth/token") {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
