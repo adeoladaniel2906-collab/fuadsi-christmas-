@@ -70,7 +70,8 @@ const auth = betterAuth({
       const apiKey = Bun.env.RESEND_API_KEY;
       const from = Bun.env.RESEND_FROM_EMAIL;
       if (!apiKey || !from) {
-        throw new Error("Novara password recovery email is not configured.");
+        console.warn("Novara password recovery is disabled: email sender is not configured.");
+        return;
       }
 
       const response = await fetch("https://api.resend.com/emails", {
@@ -89,7 +90,6 @@ const auth = betterAuth({
 
       if (!response.ok) {
         console.error("Novara password reset email delivery failed", response.status);
-        throw new Error("Password reset email delivery failed.");
       }
     },
   },
