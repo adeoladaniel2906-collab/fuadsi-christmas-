@@ -1,4 +1,5 @@
-import { db, ws, json, error, requireAuth } from '@appdeploy/sdk';
+import { db, ws, json, error } from '@appdeploy/sdk';
+import { requireRailwayAuth } from './railway-auth';
 
 const SUBSCRIPTIONS_TABLE = 'entity_subscriptions';
 
@@ -71,7 +72,7 @@ export async function notifySubscribers(
 
 export const realtimeSubscriptionRoutes = {
   'POST /api/subscriptions': [
-    requireAuth(),
+    requireRailwayAuth(),
     async ctx => {
       const body = (ctx.body || {}) as Record<string, string>;
       const { entity_type, entity_id, connection_id } = body;
@@ -86,7 +87,7 @@ export const realtimeSubscriptionRoutes = {
     },
   ],
   'POST /api/subscriptions/remove': [
-    requireAuth(),
+    requireRailwayAuth(),
     async ctx => {
       const body = (ctx.body || {}) as Record<string, string>;
       const { entity_type, entity_id, connection_id } = body;

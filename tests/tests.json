@@ -1,102 +1,133 @@
 [
   {
-    "name": "Create a personal tree with a custom design",
+    "name": "Create and personalize a personal tree",
     "sanity": true,
     "viewport": "desktop",
     "covers": [
-      "authenticated tree creation",
-      "tree colour customization",
-      "ornament and light customization",
-      "persistent tree design"
+      "Railway email/password registration",
+      "personal tree ownership",
+      "tree customization persistence",
+      "tree privacy controls",
+      "tree share link"
     ],
-    "description": "A student creates a tree with selected colours and snow settings; the design persists after reload.",
+    "description": "A new student registers with an email and password, creates a personal tree, and verifies the saved settings.",
     "steps": [
-      "Sign in as a student",
+      "Register Actor A with a unique student email and password",
       "Create a tree named Winter Corner",
-      "Choose a purple tree, blue lights and disable snow",
-      "Save the tree and refresh the page"
+      "Choose colours and toggle snow",
+      "Save, refresh, and open My tree",
+      "Share the tree using the WhatsApp action"
     ],
-    "expected": "Winter Corner appears in My tree and the campus garden with the selected design still applied."
+    "expected": "Actor A sees the saved tree and its privacy settings after refresh, and the WhatsApp share opens with the tree's direct link."
   },
   {
-    "name": "Update a tree design securely",
+    "name": "Create and share an occasion-themed celebration",
     "viewport": "desktop",
     "covers": [
-      "owner-only tree personalization",
-      "tree update persistence",
-      "cross-user write denial"
+      "email/password sign-in",
+      "event type selection",
+      "event-specific 3D theme preview",
+      "event creation",
+      "event deep link",
+      "WhatsApp event sharing"
     ],
-    "description": "A tree owner can update their design while another student cannot change it.",
+    "description": "A signed-in student publishes a future celebration and shares its direct link.",
     "steps": [
-      "Sign in as Actor A and create a tree",
-      "Sign in as Actor B and attempt to update Actor A's tree",
-      "Sign back in as Actor A and update the tree colours"
+      "Sign in as Actor A",
+      "Open Add event and enter a title, future date, and venue",
+      "Select Birthday and verify the 3D cake preview",
+      "Publish the celebration",
+      "Open its WhatsApp share action",
+      "Open the shared event link in a fresh browser session"
     ],
-    "expected": "Actor B receives a forbidden response and Actor A can save and reload their own design."
+    "expected": "The birthday event is saved with its selected theme, the direct link opens that celebration, and WhatsApp receives the event title and URL."
   },
   {
-    "name": "Receive live gift notifications",
+    "name": "Open a gift with recipient-only access",
     "viewport": "mobile",
     "covers": [
-      "durable notification inbox",
-      "real-time notification delivery",
-      "user-scoped subscriptions"
+      "independent student accounts",
+      "gift recipient authorization",
+      "gift opening eligibility",
+      "persistent opened state",
+      "message privacy before opening"
     ],
-    "description": "A tree owner receives a live in-app alert when another student leaves a gift.",
+    "description": "Two separately registered students exchange a gift while the app enforces recipient-only access.",
     "steps": [
-      "Sign in as Actor A and keep the app open",
-      "Sign in as Actor B in another browser and leave a gift on Actor A's tree",
-      "Return to Actor A's app and open Notifications"
+      "Actor A creates a tree and Actor B registers a separate account",
+      "Actor B sends a gift to Actor A",
+      "Verify Actor A sees no sender name or message before opening",
+      "Verify Actor B cannot open the gift",
+      "After the gift becomes eligible, Actor A taps Open gift",
+      "Refresh and reopen the tree"
     ],
-    "expected": "Actor A sees a new notification for their tree without refreshing, and the notification opens the relevant tree."
+    "expected": "Only Actor A can open the gift; the message is revealed after the tap and the opened state remains saved after refresh."
   },
   {
-    "name": "Send a gift to another student's tree",
+    "name": "Review My Activities, notes and gifts",
+    "viewport": "mobile",
+    "covers": [
+      "personal activity page",
+      "created event history",
+      "personal tree history",
+      "received gift history",
+      "sent gift history",
+      "private note creation",
+      "note persistence",
+      "note WhatsApp sharing",
+      "note owner-only deletion"
+    ],
+    "description": "A signed-in student creates a personal note and sees it alongside their celebrations, tree and gift activity.",
+    "steps": [
+      "Sign in as Actor A",
+      "Create a future campus celebration and a personal tree",
+      "Write and save a titled personal note",
+      "Send a gift to Actor B and receive a gift from Actor B",
+      "Open My activities and share the saved note to WhatsApp",
+      "Refresh the page"
+    ],
+    "expected": "My activities lists Actor A's own celebrations, tree, saved note, received gifts and sent gifts; the note remains after refresh and can be shared."
+  },
+  {
+    "name": "Keep private trees, notes and event creation protected",
     "viewport": "desktop",
     "covers": [
-      "authenticated gift creation",
+      "private tree isolation",
+      "event required-field validation",
+      "event creator deletion permission",
       "gift ownership boundary",
-      "message validation"
+      "note owner-only deletion"
     ],
-    "description": "A signed-in sender leaves a message for another student's tree and cannot gift their own tree.",
+    "description": "The app blocks incomplete celebrations and prevents another student from accessing private-tree or note-owner actions.",
     "steps": [
-      "Sign in as Actor A and create a tree",
-      "Sign in as Actor B and open Actor A's tree",
-      "Leave a gift with a message",
-      "Open Actor B's own tree and attempt to gift it"
+      "Actor A creates a private tree and a personal note",
+      "Actor B attempts to open the private tree link and delete Actor A's note",
+      "Actor A opens Add event and submits without a venue",
+      "Actor A publishes a valid event",
+      "Actor B attempts to remove Actor A's event"
     ],
-    "expected": "Actor A's tree shows one unopened gift with a hidden message; Actor B cannot gift their own tree."
+    "expected": "The private tree is unavailable to Actor B, Actor B cannot delete Actor A's note, incomplete event submission is rejected, and only the event creator can remove the event."
   },
   {
-    "name": "Keep gift messages hidden until their opening time",
+    "name": "Switch between multiple student accounts",
     "viewport": "mobile",
     "covers": [
-      "scheduled gift reveal",
-      "private gift message handling",
-      "mobile gift flow"
+      "more than five student registrations",
+      "separate account sessions",
+      "account switching",
+      "independent tree ownership",
+      "cross-account data isolation"
     ],
-    "description": "A visitor can see that a gift exists but cannot read its message before the opening time.",
+    "description": "Two students register independently, sign out and switch accounts without sharing private activity or ownership.",
     "steps": [
-      "Open a tree that has a gift scheduled for later",
-      "Inspect the gift card before its opening time",
-      "Open the same gift after its opening time"
+      "Register Actor A with one email address and create a tree",
+      "Sign out using Switch account",
+      "Register Actor B with a different email address and create a different tree",
+      "Open My tree as Actor B and verify only Actor B's tree is shown",
+      "Sign out and sign back in as Actor A",
+      "Open My tree and verify Actor A's tree is still available",
+      "Attempt to open Actor A's private tree while signed in as Actor B"
     ],
-    "expected": "Before opening, the sender and message remain hidden; after opening, the sender and message are revealed."
-  },
-  {
-    "name": "Validate empty tree and gift forms",
-    "viewport": "mobile",
-    "covers": [
-      "required tree title validation",
-      "required gift message validation",
-      "visible error handling"
-    ],
-    "description": "Empty submissions are blocked and the user receives a clear validation message.",
-    "steps": [
-      "Open Create your tree and submit an empty title",
-      "Enter a valid tree title and create it",
-      "Open another student's tree and submit an empty gift message"
-    ],
-    "expected": "Empty values are rejected without creating a tree or gift, and the form remains usable."
+    "expected": "Both registrations succeed without the five-user cap; each account retains its own tree and activities, and switching accounts does not expose another student's private data."
   }
 ]
