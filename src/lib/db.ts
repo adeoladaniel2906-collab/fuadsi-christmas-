@@ -3,34 +3,34 @@ import "server-only";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-const connectionString = process.env.DATABASE_URL;
-
-type DatabasePool = Pool & { __novaraPool?: true };
+type DatabasePool = Pool;
 const globalForDb = globalThis as typeof globalThis & {
   novaraPool?: DatabasePool;
 };
 
-function createPool() {
+export function getPool(): Pool {
+  if (globalForDb.novaraPool) return globalForDb.novaraPool;
+
+  const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not configured.");
   }
 
-  return new Pool({
+  const pool = new Pool({
     connectionString,
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     application_name: "novara-web",
-    ssl: process.env.NODE_ENV === "production"
-      ? { rejectUnauthorized: true }
-      : undefined,
-  }) as DatabasePool;
+  });
+
+  if (process.env.NODE_ENV !== "production") {
+    globalForDb.novaraPool = pool;
+  }
+
+  return pool;
 }
 
-export const pool = globalForDb.novaraPool ?? createPool();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.novaraPool = pool;
+export function getDb() {
+  return drizzle(getPool());
 }
-
-export const db = drizzle(pool);
