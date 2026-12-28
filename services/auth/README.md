@@ -7,6 +7,7 @@ This source is the repository-managed version of the existing Railway Bun/Better
 - `BETTER_AUTH_URL`: canonical HTTPS Novara web origin. It must exactly equal `APP_ORIGIN`; this is the JWT issuer and OAuth callback origin.
 - `BETTER_AUTH_SECRET`: existing Better Auth secret. Preserve it during source migration so existing account/session continuity is not accidentally broken.
 - `DATABASE_URL`: Railway private Postgres connection reference.
+- `AUTH_SERVICE_URL`: private Railway service URL, e.g. `http://winter-auth.railway.internal:3000`. Production must use the `.railway.internal` host over Railway's encrypted private network.
 - `DATABASE_CA_CERT`: the public PEM root CA from the Railway SSL Postgres volume. The service verifies the database certificate and hostname; it does not disable certificate validation.
 - `APP_ORIGIN`: exact HTTPS origin of the Novara web application, with no path or trailing slash.
 - `AUTH_SERVICE_URL`: private Railway service URL used only by the Next.js reverse proxy, e.g. `http://winter-auth.railway.internal:3000`. Inter-service traffic stays on Railway's private WireGuard network.
@@ -20,7 +21,7 @@ This source is the repository-managed version of the existing Railway Bun/Better
 - Keep the current auth database and all user/session rows. Do not run Better Auth migrations or alter its schema during the web foundation rollout.
 - Keep `winter_oauth_handoffs` during the transition; it is an internal compatibility table and must not be dropped until the new auth handoff flow has been tested and old handoffs have expired.
 - The one-time OAuth handoff code is short-lived and single-use. Do not return long-lived session credentials in redirect URLs.
-- Only the exact `APP_ORIGIN` is trusted for browser CORS and Better Auth origins. The browser uses `/api/auth/*` on the Novara origin; Next.js forwards these requests privately to the auth service. This avoids third-party-cookie failures and keeps the auth service off the browser-facing request path.
+- Only the exact `APP_ORIGIN` is trusted for browser CORS and Better Auth origins. The browser uses `/api/auth/*` on the Novara origin; Next.js forwards these requests privately to the auth service. This avoids third-party-cookie failures and keeps the auth service off the browser-facing request path. The Next.js server also fetches the token endpoint and JWKS directly over the private Railway network.
 - The database TLS connection requires a trusted CA and `rejectUnauthorized: true`. Railway's private WireGuard network is not a reason to disable certificate validation.
 - JWT validation in the Next.js server must check signature, `iss`, `aud`, expiry and accepted algorithms. Never trust decoded JWT claims without signature verification.
 
