@@ -64,6 +64,34 @@ const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      const apiKey = Bun.env.RESEND_API_KEY;
+      const from = Bun.env.RESEND_FROM_EMAIL;
+      if (!apiKey || !from) {
+        throw new Error("Novara password recovery email is not configured.");
+      }
+
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from,
+          to: [user.email],
+          subject: "Reset your Novara password",
+          text: `Hello ${user.name || "there"},\n\nUse this secure link to reset your Novara password. It expires in one hour:\n\n${url}\n\nIf you did not request this, you can ignore this email.`,
+        }),
+      });
+
+      if (!response.ok) {
+        console.error("Novara password reset email delivery failed", response.status);
+        throw new Error("Password reset email delivery failed.");
+      }
+    },
   },
   rateLimit: {
     enabled: true,
