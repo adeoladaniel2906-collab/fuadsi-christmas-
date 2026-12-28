@@ -7,60 +7,40 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: novara-ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: novara_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d novara_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Check out migration branch
         uses: actions/checkout@v5
         with:
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 22.13.0
-
-      - name: Generate, audit and commit npm lockfile
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          pushed=false
-          for attempt in 1 2 3; do
-            git fetch origin "+refs/heads/${GITHUB_REF_NAME}:refs/remotes/origin/${GITHUB_REF_NAME}"
-            git reset --hard "origin/${GITHUB_REF_NAME}"
-            rm -f package-lock.json
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            npm audit fix --ignore-scripts --no-fund
-            git add package-lock.json package.json
-
-            if git diff --cached --quiet; then
-              pushed=true
-              break
-            fi
-
-            git commit -m "build: generate audited reproducible npm lockfile"
-            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
-              pushed=true
-              break
-            fi
-
-            echo "Branch advanced during lockfile commit; retrying against latest branch."
-          done
-
-          if [ "$pushed" != "true" ]; then
-            echo "Could not commit the lockfile after three attempts."
-            exit 1
-          fi
+          cache: npm
 
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
@@ -71,11 +51,40 @@ jobs:
       - name: Verify Capacitor CLI after patched tar override
         run: npx cap --version
 
+      - name: Set up Bun for the Railway auth service
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.6
+
+      - name: Build Railway auth service
+        run: bun build services/auth/index.ts --target=bun --outdir /tmp/novara-auth-build
+
       - name: Type-check
         run: npm run typecheck
 
-      - name: Validate migration runner syntax
-        run: npm run check:migrations
+      - name: Validate migration and build script syntax
+        run: |
+          npm run check:migrations
+          node --check scripts/copy-standalone-assets.mjs
+          node --check scripts/prepare-migration-test.mjs
+          node --check scripts/assert-migration-test.mjs
+
+      - name: Prepare ephemeral PostgreSQL schema
+        run: npm run db:test:prepare
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/novara_test
+
+      - name: Apply migrations twice to verify idempotency
+        run: |
+          ALLOW_SCHEMA_MIGRATIONS=true npm run db:migrate
+          ALLOW_SCHEMA_MIGRATIONS=true npm run db:migrate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/novara_test
+
+      - name: Verify schema encryption and ownership constraints
+        run: npm run db:test:assert
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/novara_test
 
       - name: Lint
         run: npm run lint
