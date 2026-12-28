@@ -26,7 +26,8 @@ function getJwks() {
   if (!jwksUrl) throw new AuthProviderUnavailableError();
 
   const parsed = new URL(jwksUrl);
-  if (parsed.protocol !== "https:") throw new AuthProviderUnavailableError();
+  const isPrivateRailwayHttp = parsed.protocol === "http:" && parsed.hostname.endsWith(".railway.internal");
+  if (parsed.protocol !== "https:" && !isPrivateRailwayHttp) throw new AuthProviderUnavailableError();
 
   remoteJwks = createRemoteJWKSet(parsed, {
     timeoutDuration: 5_000,
@@ -49,16 +50,16 @@ export async function getAuthIdentity(): Promise<AuthIdentity | null> {
   const cookie = getBetterAuthCookie((await headers()).get("cookie"));
   if (!cookie) return null;
 
-  const authBaseUrl = process.env.BETTER_AUTH_URL;
+  const authServiceUrl = process.env.AUTH_SERVICE_URL;
   const issuer = process.env.AUTH_JWT_ISSUER;
   const audience = process.env.AUTH_JWT_AUDIENCE;
-  if (!authBaseUrl || !issuer || !audience || issuer !== authBaseUrl) {
+  if (!authServiceUrl || !issuer || !audience || !process.env.BETTER_AUTH_URL || issuer !== process.env.BETTER_AUTH_URL) {
     throw new AuthProviderUnavailableError();
   }
 
   let tokenResponse: Response;
   try {
-    tokenResponse = await fetch(new URL("/api/auth/token", authBaseUrl), {
+    tokenResponse = await fetch(new URL("/api/auth/token", authServiceUrl), {
       headers: { Cookie: cookie },
       cache: "no-store",
       redirect: "manual",
