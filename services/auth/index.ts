@@ -13,9 +13,16 @@ if (!appOrigin || !baseURL || !jwtIssuer || !jwtAudience || !databaseCaCert ||
     !Bun.env.BETTER_AUTH_SECRET || !Bun.env.DATABASE_URL) {
   throw new Error("Novara auth is missing a required production environment variable.");
 }
-for (const value of [appOrigin, baseURL, jwtIssuer]) {
+const parsedAppOrigin = new URL(appOrigin);
+for (const value of [baseURL, jwtIssuer]) {
   const parsed = new URL(value);
   if (parsed.protocol !== "https:") throw new Error("Novara auth URLs must use HTTPS.");
+}
+if (parsedAppOrigin.protocol !== "https:" || parsedAppOrigin.origin !== appOrigin) {
+  throw new Error("APP_ORIGIN must be an HTTPS origin without a path or trailing slash.");
+}
+if (jwtIssuer !== baseURL) {
+  throw new Error("AUTH_JWT_ISSUER must exactly match BETTER_AUTH_URL.");
 }
 const databaseUrl = new URL(Bun.env.DATABASE_URL!);
 // Supply the CA explicitly and verify both its chain and the database hostname.
