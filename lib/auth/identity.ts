@@ -99,8 +99,15 @@ export async function getAuthIdentity(): Promise<AuthIdentity | null> {
       name: typeof payload.name === "string" ? payload.name : null,
       emailVerified: payload.emailVerified === true,
     };
-  } catch {
-    // Invalid, expired, wrong-issuer, wrong-audience, or unverifiable JWTs fail closed.
+  } catch (error) {
+    if (
+      error instanceof AuthProviderUnavailableError ||
+      error instanceof TypeError ||
+      (error instanceof Error && error.name === "JWKSTimeout")
+    ) {
+      throw new AuthProviderUnavailableError();
+    }
+    // Invalid, expired, wrong-issuer, wrong-audience, or unknown-key JWTs fail closed.
     return null;
   }
 }
