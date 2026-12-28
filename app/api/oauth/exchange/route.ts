@@ -7,10 +7,10 @@ const SESSION_COOKIE = "better-auth.session_token";
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 export async function POST(request: NextRequest) {
-  const authBaseUrl = process.env.BETTER_AUTH_URL;
+  const authServiceUrl = process.env.AUTH_SERVICE_URL;
   const appOrigin = process.env.APP_ORIGIN;
 
-  if (!authBaseUrl || !appOrigin) {
+  if (!authServiceUrl || !appOrigin) {
     return NextResponse.json({ error: "Authentication is not configured." }, { status: 503 });
   }
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(new URL("/oauth/exchange", authBaseUrl), {
+    const upstream = await fetch(new URL("/oauth/exchange", authServiceUrl), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
